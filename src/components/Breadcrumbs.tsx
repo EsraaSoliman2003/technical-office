@@ -15,6 +15,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   "project-materials": "خامات المشاريع",
   contracts: "العقود",
   "daily-summary": "التمام اليومي",
+  minutes: "المحاضر",
   "advances-statements": "سلفة + مستخلص",
   advances: "السلف",
   statements: "المستخلصات",
