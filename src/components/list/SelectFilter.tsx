@@ -2,6 +2,7 @@
 
 import type { OptionList } from "@/components/options/useOptionList";
 import { cn } from "@/lib/cn";
+import { SEVERAL_VALUES } from "./columnFilters";
 
 type SelectFilterProps = {
   label: string;
@@ -28,6 +29,12 @@ export function SelectFilter({ label, allLabel, list, value, onChange }: SelectF
       )}
     >
       <option value="">{list.loading ? "جاري التحميل…" : allLabel}</option>
+      {/* Several chosen in the column header; picking one here replaces them. */}
+      {value === SEVERAL_VALUES && (
+        <option value={SEVERAL_VALUES} disabled>
+          عدة قيم مختارة
+        </option>
+      )}
       {list.options.map((option) => (
         <option key={option.value} value={option.value}>
           {option.label}
