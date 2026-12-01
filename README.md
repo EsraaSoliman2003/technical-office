@@ -69,7 +69,8 @@ The backend must allow the site's origin in its CORS settings.
 src/
   app/                 routes: (auth)/login, (all)/ (protected pages: home, /data, /data/<lookup>, /contracts, /advances-statements hub, /advances, /statements, /daily-summary, /minutes)
   components/          shell, guards, module cards, ui/ (Button, Input, Modal, ...)
-    list/              reusable list screen: URL list state + filters, page shell, table, toolbar filters, cells
+    list/              reusable list screen: URL list state + filters (multi-value, ranges), page shell, table, toolbar
+                       filters, column-header filters sent to the server (columnFilters.tsx), cells
     lookup/            name-only lookup screen (built on list/)
     attachments/       shared attachment upload/view/delete pieces (also per category)
     form/              shared form fields: dropdown from an options list, select, clearable date, decimal
