@@ -1,5 +1,5 @@
 import type { AttachmentDto } from "./attachment";
-import type { AuditFields, ListParams } from "./paged";
+import type { AuditFields, ColumnFilterParams, ListParams } from "./paged";
 
 /** دراسة / جاري التنفيذ / منتهي */
 export type ProjectStatus = "Study" | "InProgress" | "Completed";
@@ -25,14 +25,13 @@ export type ProjectAttachmentDto = AttachmentDto & { category: ProjectAttachment
 export type ProjectDto = ProjectListItemDto & { attachments: ProjectAttachmentDto[] };
 
 export type ProjectSortBy =
-  | "name"
-  | "allocatedAmount"
-  | "progressPercent"
-  | "completionDate"
-  | "createdAt"
-  | "updatedAt";
+  "name" | "allocatedAmount" | "progressPercent" | "completionDate" | "createdAt" | "updatedAt";
 
-export type ProjectListParams = ListParams<ProjectSortBy> & { status?: ProjectStatus };
+/**
+ * Plus the header filters: `name` (contains), `status` (several), `allocatedAmountMin/Max`, `progressPercentMin/Max`,
+ * `completionDateFrom/To`.
+ */
+export type ProjectListParams = ListParams<ProjectSortBy> & ColumnFilterParams;
 
 export type SaveProjectRequest = {
   name: string;
