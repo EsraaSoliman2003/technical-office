@@ -5,7 +5,7 @@ import { auditColumns } from "@/components/list/columns";
 import { useCanWrite } from "@/components/list/formHelpers";
 import ListPage, { ListSuspense } from "@/components/list/ListPage";
 import type { ListColumn } from "@/components/list/ListTable";
-import TextColumnFilter from "@/components/list/NewTextColumnFilter";
+import TextColumnFilter from "@/components/list/TextColumnFilter";
 import { useListState, type ListStateOptions } from "@/components/list/useListState";
 import { getLookup } from "@/lib/lookups";
 import { useListLookupsQuery, useRemoveLookupMutation } from "@/rtk/endpoints/lookupApi";

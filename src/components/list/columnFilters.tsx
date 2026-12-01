@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import type { OptionList } from "@/components/options/useOptionList";
 import { formatAmount, formatDateOnly, formatQuantity } from "@/lib/numbers";
 import AttachmentsColumnFilter from "./AttachmentsColumnFilter";
-import ColumnValueFilter from "./NewColumnValueFilter";
+import ColumnValueFilter from "./ColumnValueFilter";
 import RangeColumnFilter, { type RangeKind } from "./RangeColumnFilter";
-import TextColumnFilter from "./NewTextColumnFilter";
+import TextColumnFilter from "./TextColumnFilter";
 import type { ListState } from "./useListState";
 
 /**
