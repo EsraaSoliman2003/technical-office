@@ -1,5 +1,5 @@
 import type { AttachmentDto } from "./attachment";
-import type { AuditFields, ListParams, PagedResult } from "./paged";
+import type { AuditFields, ColumnFilterParams, ListParams, PagedResult } from "./paged";
 
 /** One delivery (one bill of lading / truck) of a material to a project. Dates are "yyyy-MM-dd". */
 export type MaterialDeliveryItem = AuditFields & {
@@ -50,10 +50,15 @@ export type MaterialDeliveryFilters = {
   billOfLadingNumber?: string;
 };
 
-export type MaterialDeliveryListParams = ListParams<MaterialDeliverySortBy> & MaterialDeliveryFilters;
+/**
+ * Plus the header filters: `authorizationNumber`, `billOfLadingNumber` (exact), `projectId` / `materialId` /
+ * `factoryId` (several), `billDateFrom/To`, `vehicleNumber` (contains), `quantityMin/Max`, `hasAttachments`.
+ */
+export type MaterialDeliveryListParams = ListParams<MaterialDeliverySortBy> & ColumnFilterParams;
 
 /** `/export`: same filters and sort, no paging. */
-export type MaterialDeliveryExportParams = Omit<MaterialDeliveryListParams, "page" | "pageSize">;
+export type MaterialDeliveryExportParams = Omit<ListParams<MaterialDeliverySortBy>, "page" | "pageSize"> &
+  ColumnFilterParams;
 
 /** The page plus the total quantity of all rows matching the filters. */
 export type MaterialDeliveryPage = PagedResult<MaterialDeliveryItem> & { totalQuantity: number };
