@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type Ref } from "react";
 import { ChevronDown, X } from "lucide-react";
+import { normalizeArabic } from "@/lib/arabicText";
 import { cn } from "@/lib/cn";
 
 export type ComboboxOption = { value: string; label: string; disabled?: boolean };
@@ -30,16 +31,8 @@ type ComboboxProps = {
   className?: string;
 };
 
-/** Arabic-friendly matching: no diacritics/tatweel, أإآٱ → ا, ى → ي, ة → ه, case-insensitive. */
-function normalize(text: string) {
-  return text
-    .replace(/[ً-ْٰـ]/g, "")
-    .replace(/[آأإٱ]/g, "ا")
-    .replace(/ى/g, "ي")
-    .replace(/ة/g, "ه")
-    .toLowerCase()
-    .trim();
-}
+/** Arabic-friendly matching (shared with the column filters). */
+const normalize = normalizeArabic;
 
 function filterOptions(options: ComboboxOption[], query: string | null) {
   const needle = query ? normalize(query) : "";
