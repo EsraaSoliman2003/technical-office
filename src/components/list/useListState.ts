@@ -21,7 +21,15 @@ export type ListStateOptions<TSortBy extends string> = {
    * Pass a memoized object.
    */
   filterValues?: Readonly<Record<string, readonly string[] | undefined>>;
+  /**
+   * `filterValues` keys that take several values, as repeated params (`?status=A&status=B`, matched with OR).
+   * Unknown values are dropped one by one. Pass a constant or memoized array.
+   */
+  multiValueFilters?: readonly string[];
 };
+
+/** A filter change: one value, several (a multi-value key), or null / [] to clear. */
+export type FilterChange = string | readonly string[] | null;
 
 export type ListState<TSortBy extends string> = {
   /** Params for the list query (from the URL). */
@@ -42,15 +50,25 @@ export type ListState<TSortBy extends string> = {
    * Filters are cleared too, except the `keepFilters` keys (ones the new row matches, e.g. pre-filled).
    */
   showNewest: (options?: { keepFilters?: readonly string[] }) => void;
-  /** Current (valid) values of `filterValues` keys (missing = no filter). */
+  /**
+   * Current (valid) values of `filterValues` keys (missing = no filter). A multi-value key shows its value only
+   * while exactly one is chosen (so single-choice controls can show it); see `multiFilters` for all of them.
+   */
   filters: Record<string, string | undefined>;
-  /** Sets (or clears with null) a filter and goes to page 1. */
-  setFilter: (key: string, value: string | null) => void;
+  /** The (valid) values of each `multiValueFilters` key; [] = no filter. */
+  multiFilters: Record<string, string[]>;
+  /** Sets (or clears with null / []) a filter and goes to page 1; several values only for a multi-value key. */
+  setFilter: (key: string, value: FilterChange) => void;
   /** Sets / clears several filters in one URL update (e.g. one choice spread over two keys) and goes to page 1. */
-  setFilters: (values: Record<string, string | null>) => void;
+  setFilters: (values: Record<string, FilterChange>) => void;
+  /** Any filter or search is set ("مسح كل التصفيات" is shown). */
+  hasActiveFilters: boolean;
+  /** Clears every filter and the search at once, page 1 (sort kept). */
+  clearAllFilters: () => void;
 };
 
 const NO_FILTERS: Readonly<Record<string, readonly string[] | undefined>> = {};
+const NO_MULTI_FILTERS: readonly string[] = [];
 
 function parsePage(value: string | null) {
   const page = Number(value);
@@ -69,6 +87,7 @@ export function useListState<TSortBy extends string>({
   defaultSortDir,
   ascendingFirst = [],
   filterValues = NO_FILTERS,
+  multiValueFilters = NO_MULTI_FILTERS,
 }: ListStateOptions<TSortBy>): ListState<TSortBy> {
   const router = useRouter();
   const pathname = usePathname() ?? "/";
@@ -83,11 +102,15 @@ export function useListState<TSortBy extends string>({
   const sortDir: SortDir = sortDirParam === "asc" || sortDirParam === "desc" ? sortDirParam : defaultSortDir;
 
   const updateQuery = useCallback(
-    (changes: Record<string, string | number | null>) => {
+    (changes: Record<string, string | number | readonly string[] | null>) => {
       const params = new URLSearchParams(searchParams.toString());
       for (const [key, value] of Object.entries(changes)) {
-        if (value === null || value === "") params.delete(key);
-        else params.set(key, String(value));
+        params.delete(key);
+        if (Array.isArray(value)) {
+          for (const item of value) if (item) params.append(key, item);
+        } else if (value !== null && value !== "") {
+          params.set(key, String(value));
+        }
       }
       if (params.get("page") === "1") params.delete("page");
       const base = pathname.endsWith("/") ? pathname : `${pathname}/`;
@@ -134,33 +157,50 @@ export function useListState<TSortBy extends string>({
     [sortBy, sortDir, ascendingFirst, updateQuery]
   );
 
-  // ---- Filters (?{key}=) ----
-  const filters = useMemo(
-    () =>
-      Object.fromEntries(
-        Object.entries(filterValues).map(([key, allowed]) => {
-          const value = searchParams.get(key);
-          return [key, value && (!allowed || allowed.includes(value)) ? value : undefined];
-        })
-      ),
-    [filterValues, searchParams]
-  );
+  // ---- Filters (?{key}=, repeated for multi-value keys) ----
+  const { filters, multiFilters, invalidChanges } = useMemo(() => {
+    const single: Record<string, string | undefined> = {};
+    const multi: Record<string, string[]> = {};
+    // Keys whose URL values must be rewritten: unknown values dropped (e.g. a hand-edited `?status=foo`).
+    const invalid: Record<string, string[] | null> = {};
+    for (const [key, allowed] of Object.entries(filterValues)) {
+      const isAllowed = (value: string) => Boolean(value) && (!allowed || allowed.includes(value));
+      if (multiValueFilters.includes(key)) {
+        const values = searchParams.getAll(key);
+        const valid = Array.from(new Set(values.filter(isAllowed)));
+        multi[key] = valid;
+        single[key] = valid.length === 1 ? valid[0] : undefined;
+        if (valid.length !== values.length) invalid[key] = valid;
+      } else {
+        const value = searchParams.get(key);
+        single[key] = value && isAllowed(value) ? value : undefined;
+        if (searchParams.has(key) && !single[key]) invalid[key] = null;
+      }
+    }
+    return { filters: single, multiFilters: multi, invalidChanges: invalid };
+  }, [filterValues, multiValueFilters, searchParams]);
 
-  // Drop unknown filter values from the URL (e.g. a hand-edited `?status=foo`).
   useEffect(() => {
-    const invalid = Object.keys(filterValues).filter((key) => searchParams.has(key) && !filters[key]);
-    if (invalid.length > 0) updateQuery(Object.fromEntries(invalid.map((key) => [key, null])));
-  }, [filterValues, filters, searchParams, updateQuery]);
+    if (Object.keys(invalidChanges).length > 0) updateQuery(invalidChanges);
+  }, [invalidChanges, updateQuery]);
 
   const setFilter = useCallback(
-    (key: string, value: string | null) => updateQuery({ [key]: value, page: null }),
+    (key: string, value: FilterChange) => updateQuery({ [key]: value, page: null }),
     [updateQuery]
   );
 
   const setFilters = useCallback(
-    (values: Record<string, string | null>) => updateQuery({ ...values, page: null }),
+    (values: Record<string, FilterChange>) => updateQuery({ ...values, page: null }),
     [updateQuery]
   );
+
+  const hasActiveFilters = urlSearch !== "" || Object.keys(filterValues).some((key) => searchParams.has(key));
+
+  const clearAllFilters = useCallback(() => {
+    setSearchText("");
+    const cleared = Object.fromEntries(Object.keys(filterValues).map((key) => [key, null]));
+    updateQuery({ search: null, page: null, ...cleared });
+  }, [filterValues, updateQuery]);
 
   /** Also clears the filters (except the kept keys), so the new row is not hidden by one. */
   const showNewest = useCallback(
@@ -195,7 +235,10 @@ export function useListState<TSortBy extends string>({
     toggleSort,
     showNewest,
     filters,
+    multiFilters,
     setFilter,
     setFilters,
+    hasActiveFilters,
+    clearAllFilters,
   };
 }
