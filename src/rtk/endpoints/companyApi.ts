@@ -2,6 +2,7 @@ import type { CompanyDto, CompanyInput, CompanyListItemDto, CompanyListParams } 
 import type { NamedOption } from "@/types/options";
 import type { PagedResult } from "@/types/paged";
 import { api } from "../api";
+import { cleanParams } from "../queryParams";
 
 const RESOURCE = "companies";
 const listTag = { type: "Company" as const, id: "LIST" };
@@ -11,10 +12,8 @@ const itemTag = (id: string) => ({ type: "Company" as const, id });
 export const companyApi = api.enhanceEndpoints({ addTagTypes: ["Company"] }).injectEndpoints({
   endpoints: (build) => ({
     listCompanies: build.query<PagedResult<CompanyListItemDto>, CompanyListParams>({
-      query: ({ search, ...params }) => ({
-        url: RESOURCE,
-        params: { ...params, ...(search ? { search } : {}) },
-      }),
+      // Empty search / filters are left out; several values of a filter go as repeated keys.
+      query: (params) => ({ url: RESOURCE, params: cleanParams(params) }),
       providesTags: (result) => [listTag, ...(result?.items ?? []).map((item) => itemTag(item.id))],
     }),
 
