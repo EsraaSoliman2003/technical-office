@@ -1,5 +1,5 @@
 import type { AttachmentDto } from "./attachment";
-import type { AuditFields, ListParams, PagedResult } from "./paged";
+import type { AuditFields, ColumnFilterParams, ListParams, PagedResult } from "./paged";
 
 export type ContractAttachmentCategory = "consultantReview" | "approvedQuantities" | "irSubmittal";
 
@@ -100,7 +100,7 @@ export type ContractSortBy =
   | "createdAt"
   | "updatedAt";
 
-/** The list filters: رقم العقد is an exact match. */
+/** Single-value contract filters (the counter rows; رقم العقد exact) and the pre-filled choices of a new contract. */
 export type ContractFilters = {
   contractNumber?: string;
   projectId?: string;
@@ -115,10 +115,15 @@ export type ContractFilters = {
   statementStatus?: string;
 };
 
-export type ContractListParams = ListParams<ContractSortBy> & ContractFilters;
+/**
+ * The single-value filters above, plus the header filters (backend task 015): `name` (contains), `projectId` /
+ * `companyId` / `status` / `stage` / `advanceStatus` (several), `contractValueMin/Max`, `advanceValueMin/Max`,
+ * `contractDateFrom/To`.
+ */
+export type ContractListParams = ListParams<ContractSortBy> & ColumnFilterParams;
 
 /** `/export`: same filters and sort, no paging. */
-export type ContractExportParams = Omit<ContractListParams, "page" | "pageSize">;
+export type ContractExportParams = Omit<ListParams<ContractSortBy>, "page" | "pageSize"> & ColumnFilterParams;
 
 /** The page plus the total value and the count per status ("all" = every status) for the other filters. */
 /** The counter buttons (from the server): every status in journey order, for all filters except status. */
