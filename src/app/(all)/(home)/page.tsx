@@ -14,7 +14,7 @@ import ModuleCard from "@/components/ModuleCard";
 
 type Module = { title: string; icon: LucideIcon; href?: string; draft?: boolean };
 
-// Order matches the old system. "التمام اليومي", "البيانات", "العقود", "سلفة + مستخلص" and "الخامات" are live; drafts are UI only (no backend yet).
+// Order matches the old system. "التمام اليومي", "البيانات", "العقود", "سلفة + مستخلص", "الخامات" and "المحاضر" are live; drafts are UI only (no backend yet).
 const modules: Module[] = [
   { title: "موقف المشاريع", icon: Building2 },
   { title: "التمام اليومي", icon: CalendarCheck, href: "/daily-summary/" },
@@ -23,7 +23,7 @@ const modules: Module[] = [
   { title: "سلفة + مستخلص", icon: ReceiptText, href: "/advances-statements/" },
   { title: "الخامات", icon: Boxes, href: "/materials-hub/" },
   { title: "الجوابات", icon: Mail },
-  { title: "المحاضر", icon: ClipboardList },
+  { title: "المحاضر", icon: ClipboardList, href: "/minutes/" },
 ];
 
 export default function HomePage() {
