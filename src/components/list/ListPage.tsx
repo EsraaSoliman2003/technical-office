@@ -11,7 +11,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { AlertTriangle, Pencil, Plus, Search, SearchX, Trash2, X } from "lucide-react";
+import { AlertTriangle, FilterX, Pencil, Plus, Search, SearchX, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import Pagination from "@/components/Pagination";
 import { Button, ConfirmDialog, EmptyState, Input, Spinner } from "@/components/ui";
@@ -179,12 +179,8 @@ export default function ListPage<T extends { id: string }, TSortBy extends strin
       />
     );
   } else if (!showSkeleton && items.length === 0) {
-    const filtered = hasLocalFilters || list.search !== "" || Object.values(list.filters).some(Boolean);
-    body = filtered ? (
-      <EmptyState icon={SearchX} title="لا توجد نتائج للبحث" />
-    ) : (
-      <EmptyState title="لا توجد بيانات" />
-    );
+    const filtered = hasLocalFilters || list.hasActiveFilters;
+    body = filtered ? <EmptyState icon={SearchX} title="لا توجد نتائج للبحث" /> : <EmptyState title="لا توجد بيانات" />;
   } else {
     body = (
       <ListTable
@@ -230,7 +226,7 @@ export default function ListPage<T extends { id: string }, TSortBy extends strin
         className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"
       >
         {topBar && <div className="border-b border-border px-4 py-3">{topBar}</div>}
-        {(showSearch || toolbar) && (
+        {(showSearch || toolbar || list.hasActiveFilters) && (
           <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
             {showSearch && (
               <div className="relative w-full max-w-md">
@@ -267,6 +263,12 @@ export default function ListPage<T extends { id: string }, TSortBy extends strin
               </div>
             )}
             {toolbar}
+            {list.hasActiveFilters && (
+              <Button variant="ghost" onClick={list.clearAllFilters} className="text-primary-text">
+                <FilterX size={18} aria-hidden="true" />
+                مسح كل التصفيات
+              </Button>
+            )}
           </div>
         )}
 
