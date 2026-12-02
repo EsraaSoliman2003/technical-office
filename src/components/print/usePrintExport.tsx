@@ -61,10 +61,11 @@ export function usePrintExport<T extends { id: string }>() {
     setJob(buildJob(result.data, new Date().toISOString()));
   };
 
-  const button = (onClick: () => void): ReactNode => (
+  // `label`: a second print of the same page (e.g. "طباعة الالتزام"); default "طباعة / PDF".
+  const button = (onClick: () => void, label = "طباعة / PDF"): ReactNode => (
     <Button variant="secondary" onClick={onClick} loading={exporting}>
       {!exporting && <Printer size={18} aria-hidden="true" />}
-      طباعة / PDF
+      {label}
     </Button>
   );
 
