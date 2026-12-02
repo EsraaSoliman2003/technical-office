@@ -41,7 +41,7 @@ export const getLetterSchema = () => {
         ),
         commitmentDate: dateText,
       })
-      // Without الالتزام its fields are hidden and not sent: don't let them block the save.
+      // Without الالتزام its fields are not sent (the dialog also clears them when it is unticked).
       .transform((values) => (values.hasCommitment ? values : { ...values, commitmentOfficer: "", commitmentDate: "" }))
   );
 };
