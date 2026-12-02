@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { formatDateTime } from "@/lib/formatDate";
 
@@ -23,6 +23,11 @@ export type PrintJob<T> = {
    * `columns`; `rows` is then not printed and the header leaves out عدد السجلات.
    */
   groups?: { title: string; rows: T[] }[];
+  /**
+   * How `groups` print: "tables" (default: a titled table each) or "rows" (one table, each group opened by a
+   * full-width header row, e.g. "اسم المشروع: … — عدد: 3"; the header then counts all the groups' rows).
+   */
+  groupStyle?: "tables" | "rows";
   /** Line(s) under the table, e.g. "إجمالي الكمية (حديد)" + "92.300" (several → one line each). */
   total?: { label: string; value: string } | { label: string; value: string }[];
   /** ISO time the data was exported. */
@@ -73,6 +78,8 @@ export default function PrintView<T extends { id: string }>({ job, onDone }: Pri
     };
   }, []);
 
+  const groupRows = job.groupStyle === "rows";
+
   return createPortal(
     <div className="print-view" dir="rtl" lang="ar">
       <h1>{job.title}</h1>
@@ -80,23 +87,28 @@ export default function PrintView<T extends { id: string }>({ job, onDone }: Pri
         {job.filters.length > 0 ? job.filters.map((filter) => `${filter.label}: ${filter.value}`).join(" · ") : "الكل"}
         {" · "}
         تاريخ الطباعة: <span dir="ltr">{formatDateTime(job.printedAt)}</span>
-        {!job.groups && (
+        {(!job.groups || groupRows) && (
           <>
             {" · "}
-            عدد السجلات: <span dir="ltr">{job.rows.length}</span>
+            عدد السجلات:{" "}
+            <span dir="ltr">
+              {groupRows ? job.groups?.reduce((sum, group) => sum + group.rows.length, 0) : job.rows.length}
+            </span>
           </>
         )}
       </p>
 
-      {job.groups ? (
+      {job.groups && groupRows ? (
+        <PrintTable columns={job.columns} groups={job.groups} />
+      ) : job.groups ? (
         job.groups.map((group) => (
           <section key={group.title}>
             <h2>{group.title}</h2>
-            <PrintTable columns={job.columns} rows={group.rows} />
+            <PrintTable columns={job.columns} groups={[{ title: "", rows: group.rows }]} />
           </section>
         ))
       ) : (
-        <PrintTable columns={job.columns} rows={job.rows} />
+        <PrintTable columns={job.columns} groups={[{ title: "", rows: job.rows }]} />
       )}
 
       {job.total &&
@@ -110,7 +122,14 @@ export default function PrintView<T extends { id: string }>({ job, onDone }: Pri
   );
 }
 
-function PrintTable<T extends { id: string }>({ columns, rows }: { columns: PrintColumn<T>[]; rows: T[] }) {
+/** One table; a group with a title starts with a full-width header row (untitled groups have none). */
+function PrintTable<T extends { id: string }>({
+  columns,
+  groups,
+}: {
+  columns: PrintColumn<T>[];
+  groups: { title: string; rows: T[] }[];
+}) {
   return (
     <table>
       <thead>
@@ -121,14 +140,23 @@ function PrintTable<T extends { id: string }>({ columns, rows }: { columns: Prin
         </tr>
       </thead>
       <tbody>
-        {rows.map((row) => (
-          <tr key={row.id}>
-            {columns.map((column) => (
-              <td key={column.header} style={column.multiline ? { whiteSpace: "pre-line" } : undefined}>
-                {column.cell(row)}
-              </td>
+        {groups.map((group, index) => (
+          <Fragment key={`${index}-${group.title}`}>
+            {group.title && (
+              <tr className="print-group">
+                <th colSpan={columns.length}>{group.title}</th>
+              </tr>
+            )}
+            {group.rows.map((row) => (
+              <tr key={row.id}>
+                {columns.map((column) => (
+                  <td key={column.header} style={column.multiline ? { whiteSpace: "pre-line" } : undefined}>
+                    {column.cell(row)}
+                  </td>
+                ))}
+              </tr>
             ))}
-          </tr>
+          </Fragment>
         ))}
       </tbody>
     </table>

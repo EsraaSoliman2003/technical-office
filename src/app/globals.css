@@ -431,6 +431,13 @@ select {
     font-weight: 700;
   }
 
+  /* A group's header row (PrintJob.groupStyle "rows"), kept with the group's first row. */
+  .print-view .print-group th {
+    background: #dcdcdc;
+    font-size: 11pt;
+    break-after: avoid;
+  }
+
   .print-view .print-total {
     margin-top: 8pt;
     font-weight: 700;
