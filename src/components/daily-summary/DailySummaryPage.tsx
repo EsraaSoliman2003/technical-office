@@ -12,10 +12,11 @@ import PrintView, { activeFilters, type PrintColumn, type PrintJob } from "@/com
 import { isPendingStatementStatus, isStatementCounterStatus } from "@/components/statements/labels";
 import { Button, EmptyState } from "@/components/ui";
 import { useContractMetaQuery, useListContractsQuery } from "@/rtk/endpoints/contractApi";
+import { useListLettersQuery } from "@/rtk/endpoints/letterApi";
 import { useProjectOptionsQuery } from "@/rtk/endpoints/projectApi";
 import { useStatementMetaQuery } from "@/rtk/endpoints/statementApi";
 import { getFailureMessage, isApiFailure } from "@/utils/apiFailure";
-import { ComingSoonTile, SkeletonTiles, SummaryTile, type SummaryTileData } from "./SummaryTile";
+import { SkeletonTiles, SummaryTile, type SummaryTileData } from "./SummaryTile";
 
 /** Only `?projectId=` is used; the list options are what `useListState` needs for it. */
 const LIST_BASE: Omit<ListStateOptions<"createdAt">, "filterValues"> = {
@@ -24,8 +25,6 @@ const LIST_BASE: Omit<ListStateOptions<"createdAt">, "filterValues"> = {
   defaultSortBy: "createdAt",
   defaultSortDir: "desc",
 };
-
-const LETTER_TILES = ["الكل", "متابعة", "بدون متابعة"];
 
 type Section = { title: string; tiles: SummaryTileData[] | undefined; skeletons: number };
 type PrintRow = { id: string; label: string; count: string };
@@ -94,20 +93,34 @@ function DailySummaryContent() {
   const projectId = list.filters.projectId;
   const waiting = waitingForOptions([[projectId, projects]]);
 
-  // One request feeds every section: the contracts list's counters for the project (one row only).
+  // One request feeds the contract sections: the contracts list's counters for the project (one row only).
   const query = useListContractsQuery(
     waiting ? skipToken : { page: 1, pageSize: 1, sortBy: "createdAt", sortDir: "desc", projectId }
   );
   const { refetch } = query;
   const page = query.currentData;
+  // موقف الجوابات: the letters list's counters for the same project (one row only).
+  const lettersQuery = useListLettersQuery(
+    waiting ? skipToken : { page: 1, pageSize: 1, sortBy: "date", sortDir: "desc", projectId }
+  );
+  const { refetch: refetchLetters } = lettersQuery;
+  const letterCounts = lettersQuery.currentData?.counts;
+  const fetching = query.isFetching || lettersQuery.isFetching;
+  const refreshAll = () => {
+    void refetch();
+    void refetchLetters();
+  };
 
   // Refetch when coming back to the window (the counters change during the day).
   useEffect(() => {
     if (waiting) return;
-    const onFocus = () => void refetch();
+    const onFocus = () => {
+      void refetch();
+      void refetchLetters();
+    };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-  }, [waiting, refetch]);
+  }, [waiting, refetch, refetchLetters]);
 
   // ---- Sections ----
   const statusCount = countsOf(page?.statusCounts.statuses);
@@ -172,11 +185,30 @@ function DailySummaryContent() {
           })),
       ],
     },
+    {
+      title: "موقف الجوابات",
+      skeletons: 3,
+      tiles: [
+        { key: "all", label: "الكل", count: letterCounts?.all, href: href("/letters/", keep), neutral: true },
+        {
+          key: "followUp",
+          label: "متابعة",
+          count: letterCounts?.followUp,
+          href: href("/letters/", { ...keep, followUp: "true" }),
+        },
+        {
+          key: "noFollowUp",
+          label: "بدون متابعة",
+          count: letterCounts?.noFollowUp,
+          href: href("/letters/", { ...keep, followUp: "false" }),
+        },
+      ],
+    },
   ];
 
   // ---- طباعة / PDF: the four sections as tables ----
   const [printJob, setPrintJob] = useState<PrintJob<PrintRow> | null>(null);
-  const printable = Boolean(page) && sections.every((section) => section.tiles);
+  const printable = Boolean(page) && Boolean(letterCounts) && sections.every((section) => section.tiles);
   const print = () => {
     const groups = sections.map((section) => ({
       title: section.title,
@@ -186,10 +218,6 @@ function DailySummaryContent() {
         count: String(tile.count ?? "—"),
       })),
     }));
-    groups.push({
-      title: "موقف الجوابات",
-      rows: LETTER_TILES.map((label) => ({ id: `letters-${label}`, label, count: "قريبًا" })),
-    });
     setPrintJob({
       title: "التمام اليومي",
       filters: activeFilters([["المشروع", projectId ? (projects.nameOf(projectId) ?? projectId) : undefined]]),
@@ -201,10 +229,12 @@ function DailySummaryContent() {
   };
 
   const metaFailed = contractMeta.isError || statementMeta.isError;
-  const failed = (query.isError && !page) || metaFailed;
-  const failure = isApiFailure(query.error) ? query.error : undefined;
+  const lettersFailed = lettersQuery.isError && !letterCounts;
+  const failed = (query.isError && !page) || lettersFailed || metaFailed;
+  const failedError = query.isError && !page ? query.error : lettersQuery.error;
+  const failure = isApiFailure(failedError) ? failedError : undefined;
   const retry = () => {
-    if (!waiting) void refetch();
+    if (!waiting) refreshAll();
     if (contractMeta.isError) void contractMeta.refetch();
     if (statementMeta.isError) void statementMeta.refetch();
   };
@@ -240,13 +270,13 @@ function DailySummaryContent() {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => void refetch()}
+          onClick={refreshAll}
           disabled={waiting}
-          loading={query.isFetching}
+          loading={fetching}
           aria-label="تحديث الأرقام"
           title="تحديث"
         >
-          {!query.isFetching && <RefreshCw size={16} aria-hidden="true" />}
+          {!fetching && <RefreshCw size={16} aria-hidden="true" />}
         </Button>
       </div>
 
@@ -262,7 +292,7 @@ function DailySummaryContent() {
           }
         />
       ) : (
-        <div className="space-y-5" aria-busy={query.isFetching}>
+        <div className="space-y-5" aria-busy={fetching}>
           {sections.map((section) => (
             <SummarySection key={section.title} title={section.title}>
               {section.tiles ? (
@@ -272,12 +302,6 @@ function DailySummaryContent() {
               )}
             </SummarySection>
           ))}
-          {/* Letters are not built yet: the section is kept so it plugs in then. */}
-          <SummarySection title="موقف الجوابات">
-            {LETTER_TILES.map((label) => (
-              <ComingSoonTile key={label} label={label} />
-            ))}
-          </SummarySection>
         </div>
       )}
 
@@ -286,7 +310,7 @@ function DailySummaryContent() {
   );
 }
 
-/** التمام اليومي (/daily-summary): the contracts' counters per section, for all projects or one. */
+/** التمام اليومي (/daily-summary): the contracts' and letters' counters per section, for all projects or one. */
 export default function DailySummaryPage() {
   return (
     <ListSuspense>
