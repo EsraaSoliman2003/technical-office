@@ -6,6 +6,8 @@ const LOGIN_PATH = "auth/login";
 
 // baseURL is set per request once the runtime config is loaded (see the request interceptor).
 const instance = axios.create({
+  // Arrays as repeated keys (`?status=A&status=B`), the form the API's multi-value filters read.
+  paramsSerializer: { indexes: null },
   headers: {
     Accept: "application/json",
     "Content-Type": "application/json",

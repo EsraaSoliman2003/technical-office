@@ -1,5 +1,5 @@
 import type { AttachmentDto } from "./attachment";
-import type { AuditFields, ListParams, PagedResult } from "./paged";
+import type { AuditFields, ColumnFilterParams, ListParams, PagedResult } from "./paged";
 
 export type CompanyMaterialItem = AuditFields & {
   id: string;
@@ -19,25 +19,24 @@ export type CompanyMaterialItem = AuditFields & {
 export type CompanyMaterialDto = CompanyMaterialItem & { attachments: AttachmentDto[] };
 
 export type CompanyMaterialSortBy =
-  | "loadingPermitNumber"
-  | "projectName"
-  | "materialName"
-  | "companyName"
-  | "quantity"
-  | "createdAt"
-  | "updatedAt";
+  "loadingPermitNumber" | "projectName" | "materialName" | "companyName" | "quantity" | "createdAt" | "updatedAt";
 
-/** The list filters (`?projectId=&materialId=&companyId=`). */
+/** The pre-filled choices of a new row (one project / material / company each). */
 export type CompanyMaterialFilters = {
   projectId?: string;
   materialId?: string;
   companyId?: string;
 };
 
-export type CompanyMaterialListParams = ListParams<CompanyMaterialSortBy> & CompanyMaterialFilters;
+/**
+ * Plus the header filters: `projectId` / `materialId` / `companyId` (several), `loadingPermitNumber`,
+ * `receivingEngineer` (contains), `quantityMin/Max`, `hasAttachments`.
+ */
+export type CompanyMaterialListParams = ListParams<CompanyMaterialSortBy> & ColumnFilterParams;
 
 /** `/export`: same filters and sort, no paging. */
-export type CompanyMaterialExportParams = Omit<CompanyMaterialListParams, "page" | "pageSize">;
+export type CompanyMaterialExportParams = Omit<ListParams<CompanyMaterialSortBy>, "page" | "pageSize"> &
+  ColumnFilterParams;
 
 /** The page plus the total quantity of all rows matching the filters. */
 export type CompanyMaterialPage = PagedResult<CompanyMaterialItem> & { totalQuantity: number };

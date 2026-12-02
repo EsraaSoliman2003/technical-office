@@ -8,6 +8,7 @@ import type {
   SaveProjectRequest,
 } from "@/types/project";
 import { api } from "../api";
+import { cleanParams } from "../queryParams";
 import { lookupChangedTag } from "./lookupApi";
 
 const RESOURCE = "projects";
@@ -22,15 +23,9 @@ const materialChangedTag = lookupChangedTag("materials");
 export const projectApi = api.enhanceEndpoints({ addTagTypes: ["Project", "Lookup"] }).injectEndpoints({
   endpoints: (build) => ({
     listProjects: build.query<PagedResult<ProjectListItemDto>, ProjectListParams>({
-      query: ({ search, status, ...params }) => ({
-        url: RESOURCE,
-        params: { ...params, ...(search ? { search } : {}), ...(status ? { status } : {}) },
-      }),
-      providesTags: (result) => [
-        listTag,
-        materialChangedTag,
-        ...(result?.items ?? []).map((item) => itemTag(item.id)),
-      ],
+      // Empty search / filters are left out; several values of a filter go as repeated keys.
+      query: (params) => ({ url: RESOURCE, params: cleanParams(params) }),
+      providesTags: (result) => [listTag, materialChangedTag, ...(result?.items ?? []).map((item) => itemTag(item.id))],
     }),
 
     getProject: build.query<ProjectDto, string>({

@@ -24,3 +24,9 @@ export type AuditFields = {
   updatedAt: string | null;
   updatedByName: string | null;
 };
+
+/**
+ * Column-header filters sent with a list / export request (backend task 015): one value, or several sent as
+ * repeated keys (`?status=A&status=B`, matched with OR). Built by `columnFilters` on the page.
+ */
+export type ColumnFilterParams = { [key: string]: string | number | readonly string[] | undefined };

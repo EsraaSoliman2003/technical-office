@@ -1,5 +1,5 @@
 import type { AttachmentDto } from "./attachment";
-import type { AuditFields, ListParams } from "./paged";
+import type { AuditFields, ColumnFilterParams, ListParams } from "./paged";
 
 export type { AttachmentDto };
 
@@ -17,7 +17,8 @@ export type CompanyDto = Omit<CompanyListItemDto, "attachmentCount"> & {
 
 export type CompanySortBy = "name" | "createdAt" | "updatedAt";
 
-export type CompanyListParams = ListParams<CompanySortBy>;
+/** Plus the header filters: `name`, `commercialRegister`, `mobile` (contains), `hasAttachments`. */
+export type CompanyListParams = ListParams<CompanySortBy> & ColumnFilterParams;
 
 export type CompanyInput = {
   name: string;
