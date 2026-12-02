@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Badge } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 export type SummaryTileData = {
@@ -48,25 +47,6 @@ export function SummaryTile({ tile }: { tile: SummaryTileData }) {
         </span>
       )}
     </Link>
-  );
-}
-
-/** A tile of a section that is not built yet (موقف الجوابات): disabled, with "قريبًا". */
-export function ComingSoonTile({ label }: { label: string }) {
-  return (
-    <div
-      aria-disabled="true"
-      className={cn(
-        base,
-        "relative cursor-not-allowed border-dashed border-border bg-surface/60 text-muted-foreground"
-      )}
-    >
-      <Badge variant="accent" className="absolute top-2 left-2">
-        قريبًا
-      </Badge>
-      <span className="text-sm font-semibold">{label}</span>
-      <span className="text-2xl font-bold">—</span>
-    </div>
   );
 }
 
