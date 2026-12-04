@@ -9,6 +9,7 @@ import type {
 } from "@/types/project";
 import { api } from "../api";
 import { cleanParams } from "../queryParams";
+import { companyListTag } from "./companyApi";
 import { lookupChangedTag } from "./lookupApi";
 
 const RESOURCE = "projects";
@@ -18,19 +19,22 @@ const itemTag = (id: string) => ({ type: "Project" as const, id });
 const materialsLookupTag = { type: "Lookup" as const, id: "materials:LIST" };
 /** Renaming/deleting a material changes the names shown in projects. */
 const materialChangedTag = lookupChangedTag("materials");
+/** Rows show the company's fields and the delegation number: refetch when those change. */
+const nameTags = [materialChangedTag, companyListTag, { type: "Delegation" as const, id: "LIST" }];
 
 /** Projects (`/api/projects`), their attachments, and the material options for the form. */
-export const projectApi = api.enhanceEndpoints({ addTagTypes: ["Project", "Lookup"] }).injectEndpoints({
+export const projectApi = api
+  .enhanceEndpoints({ addTagTypes: ["Project", "Lookup", "Company", "Delegation"] }).injectEndpoints({
   endpoints: (build) => ({
     listProjects: build.query<PagedResult<ProjectListItemDto>, ProjectListParams>({
       // Empty search / filters are left out; several values of a filter go as repeated keys.
       query: (params) => ({ url: RESOURCE, params: cleanParams(params) }),
-      providesTags: (result) => [listTag, materialChangedTag, ...(result?.items ?? []).map((item) => itemTag(item.id))],
+      providesTags: (result) => [listTag, ...nameTags, ...(result?.items ?? []).map((item) => itemTag(item.id))],
     }),
 
     getProject: build.query<ProjectDto, string>({
       query: (id) => ({ url: `${RESOURCE}/${id}` }),
-      providesTags: (_result, _error, id) => [itemTag(id), materialChangedTag],
+      providesTags: (_result, _error, id) => [itemTag(id), ...nameTags],
     }),
 
     createProject: build.mutation<ProjectDto, SaveProjectRequest>({
