@@ -7,8 +7,6 @@ export type StatementMeta = { statuses: ContractMetaItem[]; installments: Contra
 
 /** مسار المستخلص: the dates ("yyyy-MM-dd" or null), in journey order. */
 export const STATEMENT_DATE_FIELDS = [
-  "battalionDate",
-  "brigadeDate",
   "managementDate",
   "authorityDate",
   "centralDate",
@@ -17,9 +15,13 @@ export const STATEMENT_DATE_FIELDS = [
 ] as const;
 export type StatementDateField = (typeof STATEMENT_DATE_FIELDS)[number];
 
-/** Amounts typed in the form (null = empty). صافي الصرف is typed for now (calculated? to confirm with the client). */
-export const STATEMENT_OPTIONAL_AMOUNT_FIELDS = ["ironValue", "cementValue", "netPayment"] as const;
-export type StatementOptionalAmountField = (typeof STATEMENT_OPTIONAL_AMOUNT_FIELDS)[number];
+export const STATEMENT_MATERIAL_INPUT_FIELDS = [
+  "ironQuantity", "ironUnitPrice", "cementQuantity", "cementUnitPrice",
+] as const;
+export type StatementMaterialInputField = (typeof STATEMENT_MATERIAL_INPUT_FIELDS)[number];
+
+export type StatementMaterialInput = { name: string; quantity: number; unitPrice: number };
+export type StatementMaterial = StatementMaterialInput & { value: number };
 
 /** Short optional texts (الرتبة, الضابط, موقف التامينات, جواب مركزية, التكويد). */
 export const STATEMENT_TEXT_FIELDS = [
@@ -33,7 +35,7 @@ export type StatementTextField = (typeof STATEMENT_TEXT_FIELDS)[number];
 
 export type StatementItem = AuditFields &
   Record<StatementDateField, string | null> &
-  Record<StatementOptionalAmountField, number | null> &
+  Record<StatementMaterialInputField, number | null> &
   Record<StatementTextField, string | null> & {
     id: string;
     contractId: string;
@@ -51,7 +53,11 @@ export type StatementItem = AuditFields &
     paymentPercent: number | null;
     /** دفعة (a meta `installments` value). */
     installment: string | null;
-    /** اجمالي الخامات = الحديد + الاسمنت (server, never sent). */
+    ironValue: number | null;
+    cementValue: number | null;
+    netPayment: number | null;
+    otherMaterials: StatementMaterial[];
+    /** Sum of material line values. */
     materialsTotal: number | null;
     notes: string | null;
     /** موقف المستخلص: calculated by the server from the dates (never sent). */
@@ -95,7 +101,11 @@ export type SaveStatementRequest = Omit<
   | "companyCommercialRegister"
   | "contractValue"
   | "paymentPercent"
+  | "ironValue"
+  | "cementValue"
+  | "netPayment"
+  | "otherMaterials"
   | "materialsTotal"
   | "status"
   | "attachmentCount"
->;
+> & { otherMaterials: StatementMaterialInput[] };
