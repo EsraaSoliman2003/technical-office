@@ -9,7 +9,6 @@ import {
   Network,
   PackageCheck,
   PackageOpen,
-  Tags,
   Truck,
   type LucideIcon,
 } from "lucide-react";
@@ -52,7 +51,7 @@ const sections: DataSection[] = [
     title: "المشاريع",
     items: [
       { title: "المشاريع", icon: Briefcase, href: "/data/projects/" },
-      { lookup: "project-types", icon: Tags },
+      // انواع المشاريع is hidden from this hub (the page still works at /data/project-types/).
     ],
   },
   {

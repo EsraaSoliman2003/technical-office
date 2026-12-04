@@ -48,7 +48,7 @@ const PREFILL_KEYS = ["projectId", "materialId", "companyId"] as const;
 /** The business columns for طباعة / PDF (no attachments / audit / actions). */
 const PRINT_COLUMNS: PrintColumn<CompanyMaterialItem>[] = [
   {
-    header: "رقم اذن التحميل",
+    header: "رقم البوليصة",
     cell: (row) => <LtrText value={row.loadingPermitNumber} />,
   },
   { header: "اسم المشروع", cell: (row) => row.projectName },
@@ -72,7 +72,7 @@ function CompanyMaterialsPageContent() {
   // The column-header filters (sent to the server, so they cover every page, the total and the print).
   const filterSpecs = useMemo<ColumnFilterSpec[]>(
     () => [
-      { kind: "text", key: "loadingPermitNumber", label: "رقم اذن التحميل", ltr: true },
+      { kind: "text", key: "loadingPermitNumber", label: "رقم البوليصة", ltr: true },
       { kind: "values", key: "projectId", label: "اسم المشروع", list: projects },
       { kind: "values", key: "materialId", label: "الخامة", list: materials },
       { kind: "values", key: "companyId", label: "الشركة المنفذة", list: companies },
@@ -116,7 +116,7 @@ function CompanyMaterialsPageContent() {
   const columns: ListColumn<CompanyMaterialItem, CompanyMaterialSortBy>[] = [
     {
       key: "loadingPermitNumber",
-      header: "رقم اذن التحميل",
+      header: "رقم البوليصة",
       headerControl: header("loadingPermitNumber"),
       sortKey: "loadingPermitNumber",
       className: "whitespace-nowrap text-foreground",

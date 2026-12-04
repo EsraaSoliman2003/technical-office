@@ -49,6 +49,14 @@ const FILTERS: ColumnFilterSpec[] = [
   },
   {
     kind: "range",
+    key: "startDate",
+    label: "تاريخ البداية",
+    range: "date",
+    minKey: "startDateFrom",
+    maxKey: "startDateTo",
+  },
+  {
+    kind: "range",
     key: "completionDate",
     label: "تاريخ النهو",
     range: "date",
@@ -59,7 +67,7 @@ const FILTERS: ColumnFilterSpec[] = [
 
 const LIST_OPTIONS: ListStateOptions<ProjectSortBy> = {
   pageSize: 20,
-  sortColumns: ["name", "allocatedAmount", "progressPercent", "completionDate", "createdAt", "updatedAt"],
+  sortColumns: ["name", "allocatedAmount", "progressPercent", "startDate", "completionDate", "createdAt", "updatedAt"],
   defaultSortBy: "createdAt",
   defaultSortDir: "desc",
   ascendingFirst: ["name"],
@@ -176,6 +184,18 @@ function ProjectsPageContent() {
         sortKey: "progressPercent",
         className: "whitespace-nowrap text-foreground",
         cell: (item) => <ProgressCell value={item.progressPercent} />,
+      },
+      {
+        key: "startDate",
+        header: "تاريخ البداية",
+        headerControl: header("startDate"),
+        sortKey: "startDate",
+        className: "whitespace-nowrap text-muted-foreground",
+        cell: (item) => (
+          <span dir="ltr" className="tabular-nums">
+            {formatDateOnly(item.startDate)}
+          </span>
+        ),
       },
       {
         key: "completionDate",

@@ -14,6 +14,8 @@ export type ProjectListItemDto = AuditFields & {
   allocatedAmount: number;
   status: ProjectStatus;
   progressPercent: number;
+  /** تاريخ البداية, "yyyy-MM-dd" (date only) */
+  startDate: string | null;
   /** "yyyy-MM-dd" (date only) */
   completionDate: string | null;
   materials: ProjectMaterialDto[];
@@ -25,11 +27,11 @@ export type ProjectAttachmentDto = AttachmentDto & { category: ProjectAttachment
 export type ProjectDto = ProjectListItemDto & { attachments: ProjectAttachmentDto[] };
 
 export type ProjectSortBy =
-  "name" | "allocatedAmount" | "progressPercent" | "completionDate" | "createdAt" | "updatedAt";
+  "name" | "allocatedAmount" | "progressPercent" | "startDate" | "completionDate" | "createdAt" | "updatedAt";
 
 /**
  * Plus the header filters: `name` (contains), `status` (several), `allocatedAmountMin/Max`, `progressPercentMin/Max`,
- * `completionDateFrom/To`.
+ * `startDateFrom/To`, `completionDateFrom/To`.
  */
 export type ProjectListParams = ListParams<ProjectSortBy> & ColumnFilterParams;
 
@@ -38,6 +40,8 @@ export type SaveProjectRequest = {
   allocatedAmount: number;
   status: ProjectStatus;
   progressPercent: number;
+  /** Not after `completionDate` when both are given. */
+  startDate: string | null;
   completionDate: string | null;
   /** PUT replaces the list. */
   materials: { materialId: string; value: number }[];

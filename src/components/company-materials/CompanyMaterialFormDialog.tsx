@@ -273,7 +273,7 @@ export default function CompanyMaterialFormDialog({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Input
-            label="رقم اذن التحميل"
+            label="رقم البوليصة"
             dir="ltr"
             autoComplete="off"
             data-autofocus
