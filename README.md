@@ -106,6 +106,11 @@ src/
   attachments use مراجعة استشاري and الحصر المعتمد.
 - تاريخ الرجوع (استيفاء) (`completionReturnDate`) is available in the statement form and the contract's statement
   dialog, the statements table, its date filter and sort, and prints. استيفاء comes from `/api/statements/meta`.
+- The statement form shows دفعة options جاري 1–جاري 5, ختامي and أول ختامي from metadata. The approval section displays
+  the dates starting at الإدارة.
+- Enter the quantity and unit price for الحديد and الأسمنت and add other materials when needed. The form recalculates
+  each line value and the total immediately. صافي الصرف is the statement amount minus the materials total, with the
+  API computing the saved values.
 
 ## How to add a new lookup page
 

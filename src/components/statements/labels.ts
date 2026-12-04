@@ -3,8 +3,6 @@ import type { StatementDateField, StatementItem, StatementTextField } from "@/ty
 
 /** مسار المستخلص's dates' labels (in `STATEMENT_DATE_FIELDS` order). */
 export const STATEMENT_DATE_LABELS: Record<StatementDateField, string> = {
-  battalionDate: "تاريخ الكتيبة",
-  brigadeDate: "تاريخ اللواء",
   managementDate: "تاريخ الادارة",
   authorityDate: "تاريخ الهيئة",
   centralDate: "ادارة مركزية",
@@ -39,10 +37,4 @@ export function statementLabel(item: Pick<StatementItem, "contractNumber" | "amo
 export function paymentPercentOf(amount: number | null, contractValue: number | null | undefined) {
   if (amount === null || !contractValue) return null;
   return (amount / contractValue) * 100;
-}
-
-/** اجمالي الخامات = الحديد + الاسمنت (null when both are empty). */
-export function materialsTotalOf(iron: number | null, cement: number | null) {
-  if (iron === null && cement === null) return null;
-  return (iron ?? 0) + (cement ?? 0);
 }

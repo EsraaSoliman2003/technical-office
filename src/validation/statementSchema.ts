@@ -2,10 +2,8 @@ import { z } from "zod";
 import { checkDecimal, parseDecimal } from "@/lib/numbers";
 import {
   STATEMENT_DATE_FIELDS,
-  STATEMENT_OPTIONAL_AMOUNT_FIELDS,
   STATEMENT_TEXT_FIELDS,
   type StatementDateField,
-  type StatementOptionalAmountField,
   type StatementTextField,
 } from "@/types/statement";
 import { dateText, notesText, optionalText } from "./codeText";
@@ -20,9 +18,6 @@ const dates = Object.fromEntries(STATEMENT_DATE_FIELDS.map((field) => [field, da
   StatementDateField,
   typeof dateText
 >;
-const amounts = Object.fromEntries(
-  STATEMENT_OPTIONAL_AMOUNT_FIELDS.map((field) => [field, optionalDecimalText(2)])
-) as Record<StatementOptionalAmountField, ReturnType<typeof optionalDecimalText>>;
 const texts = Object.fromEntries(
   STATEMENT_TEXT_FIELDS.map((field) => {
     const max = MAX_LENGTH_OF[field] ?? MAX_STATEMENT_TEXT_LENGTH;
@@ -32,6 +27,9 @@ const texts = Object.fromEntries(
 
 /** A valid typed amount as a number (null when empty or invalid). */
 const valueOf = (text: string) => (checkDecimal(text, 2) === "ok" ? parseDecimal(text) : null);
+
+export const MAX_STATEMENT_OTHER_MATERIALS = 50;
+export const MAX_STATEMENT_MATERIAL_NAME = 200;
 
 export const getStatementSchema = () => {
   return z.object({
@@ -48,8 +46,30 @@ export const getStatementSchema = () => {
     installment: z.string(),
     notes: notesText(),
     ...dates,
-    ...amounts,
+    ironQuantity: optionalDecimalText(3),
+    ironUnitPrice: optionalDecimalText(2),
+    cementQuantity: optionalDecimalText(3),
+    cementUnitPrice: optionalDecimalText(2),
+    otherMaterials: z.array(z.object({
+      name: z.string().trim()
+        .min(1, "اسم الخامة مطلوب")
+        .max(MAX_STATEMENT_MATERIAL_NAME, `اسم الخامة يجب ألا يزيد عن ${MAX_STATEMENT_MATERIAL_NAME} حرف`),
+      quantity: decimalText("الكمية مطلوبة", 3),
+      unitPrice: decimalText("سعر الوحدة مطلوب", 2),
+    })).max(MAX_STATEMENT_OTHER_MATERIALS, `لا يمكن إضافة أكثر من ${MAX_STATEMENT_OTHER_MATERIALS} خامة إضافية`),
     ...texts,
+  }).superRefine((values, context) => {
+    const pairs = [["ironQuantity", "ironUnitPrice"], ["cementQuantity", "cementUnitPrice"]] as const;
+    for (const [quantityField, priceField] of pairs) {
+      const quantity = checkDecimal(values[quantityField], 3);
+      const price = checkDecimal(values[priceField], 2);
+      if (quantity === "empty" && price !== "empty") {
+        context.addIssue({ code: "custom", path: [quantityField], message: "الكمية مطلوبة عند إدخال سعر الوحدة" });
+      }
+      if (quantity !== "empty" && price === "empty") {
+        context.addIssue({ code: "custom", path: [priceField], message: "سعر الوحدة مطلوب عند إدخال الكمية" });
+      }
+    }
   });
 };
 
