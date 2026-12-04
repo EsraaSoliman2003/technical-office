@@ -1,5 +1,5 @@
-import LookupPage from "@/components/lookup/LookupPage";
+import TransportCompaniesPage from "@/components/transport-companies/TransportCompaniesPage";
 
-export default function TransportCompaniesPage() {
-  return <LookupPage resource="transport-companies" />;
+export default function Page() {
+  return <TransportCompaniesPage />;
 }

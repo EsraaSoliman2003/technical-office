@@ -87,6 +87,7 @@ src/
     minutes/           المحاضر screen: project + date-range filters, long wrapping subject, print, attachments
     letters/           الجوابات screen: follow-up / commitment counters, toolbar + column filters, prints (الالتزام by project)
     delegations/       تفاويض screen: contracts per project in the form, column filters, total quantity, print
+    transport-companies/ شركات النقل screen: name + نوع الخامة (a material), filters by both
     statements/        المستخلصات screen + the statement dialog (also opened from a contract) and the contract section
   lib/                 axios, runtime config, session, theme, lookups list
   rtk/                 store, base API (api.ts), endpoints/, slices/
