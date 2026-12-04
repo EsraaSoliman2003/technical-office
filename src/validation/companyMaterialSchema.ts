@@ -7,7 +7,7 @@ export { MAX_NOTES_LENGTH } from "./codeText";
 export const getCompanyMaterialSchema = () => {
   return z.object({
     /** Optional; Arabic-Indic digits are converted to Latin. */
-    loadingPermitNumber: codeText(50, "رقم اذن التحميل"),
+    loadingPermitNumber: codeText(50, "رقم البوليصة"),
     projectId: z.string().min(1, { message: "اختر المشروع" }),
     materialId: z.string().min(1, { message: "اختر الخامة" }),
     companyId: z.string().min(1, { message: "اختر الشركة المنفذة" }),

@@ -22,7 +22,7 @@ export const NAV_ITEMS: NavItem[] = [
   { title: "التمام اليومي", icon: CalendarCheck, href: "/" },
   { title: "موقف المشاريع", icon: Building2 },
   { title: "البيانات", icon: Database, href: "/data/" },
-  { title: "العقود", icon: FileSignature, href: "/contracts/" },
+  { title: "العقود/أوامر التوريد", icon: FileSignature, href: "/contracts/" },
   { title: "السلف", icon: Banknote, href: "/advances/" },
   { title: "المستخلصات", icon: ReceiptText, href: "/statements/" },
   { title: "الخامات", icon: Boxes, href: "/materials-hub/" },

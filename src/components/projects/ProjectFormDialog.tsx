@@ -48,7 +48,7 @@ type ProjectFormDialogProps = {
   onCreated?: () => void;
 };
 
-const FORM_FIELDS = ["name", "allocatedAmount", "status", "progressPercent", "completionDate"] as const;
+const FORM_FIELDS = ["name", "allocatedAmount", "status", "progressPercent", "startDate", "completionDate"] as const;
 
 function toRequest(values: ProjectSchemaType): SaveProjectRequest {
   return {
@@ -56,6 +56,7 @@ function toRequest(values: ProjectSchemaType): SaveProjectRequest {
     allocatedAmount: parseDecimal(values.allocatedAmount) ?? 0,
     status: values.status,
     progressPercent: parseDecimal(values.progressPercent) ?? 0,
+    startDate: values.startDate || null,
     completionDate: values.completionDate || null,
     materials: values.materials.map((row) => ({ materialId: row.materialId, value: parseDecimal(row.value) ?? 0 })),
   };
@@ -67,6 +68,7 @@ function savedRequestOf(project: ProjectListItemDto): SaveProjectRequest {
     allocatedAmount: project.allocatedAmount,
     status: project.status,
     progressPercent: project.progressPercent,
+    startDate: project.startDate,
     completionDate: project.completionDate,
     materials: project.materials.map(({ materialId, value }) => ({ materialId, value })),
   };
@@ -122,6 +124,7 @@ export default function ProjectFormDialog({ project, onClose, onCreated }: Proje
       allocatedAmount: project ? formatAmount(project.allocatedAmount) : "",
       status: project?.status ?? "Study",
       progressPercent: project ? formatAmount(project.progressPercent) : "0",
+      startDate: project?.startDate ?? "",
       completionDate: project?.completionDate ?? "",
       materials: (project?.materials ?? []).map((material) => ({
         materialId: material.materialId,
@@ -130,6 +133,7 @@ export default function ProjectFormDialog({ project, onClose, onCreated }: Proje
     },
   });
   const { errors } = form.formState;
+  const startDate = useWatch({ control: form.control, name: "startDate" });
   const completionDate = useWatch({ control: form.control, name: "completionDate" });
 
   const [saving, setSaving] = useState(false);
@@ -363,6 +367,30 @@ export default function ProjectFormDialog({ project, onClose, onCreated }: Proje
               formatOnBlur(form, "progressPercent");
             }}
           />
+
+          <div className="flex items-end gap-2">
+            <Input
+              label="تاريخ البداية"
+              type="date"
+              dir="ltr"
+              readOnly={saving}
+              error={errors.startDate?.message}
+              containerClassName="min-w-0 flex-1"
+              {...form.register("startDate")}
+            />
+            {startDate && (
+              <Button
+                variant="ghost"
+                onClick={() => form.setValue("startDate", "", { shouldDirty: true })}
+                disabled={saving}
+                aria-label="مسح تاريخ البداية"
+                title="مسح التاريخ"
+                className={cn("h-11 px-3", errors.startDate && "mb-6")}
+              >
+                <X size={16} aria-hidden="true" />
+              </Button>
+            )}
+          </div>
 
           <div className="flex items-end gap-2">
             <Input
