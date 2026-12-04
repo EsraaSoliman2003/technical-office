@@ -8,6 +8,7 @@ import {
   FileSignature,
   Mail,
   ReceiptText,
+  Truck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -27,6 +28,7 @@ export const NAV_ITEMS: NavItem[] = [
   { title: "المستخلصات", icon: ReceiptText, href: "/statements/" },
   { title: "الخامات", icon: Boxes, href: "/materials-hub/" },
   { title: "الجوابات", icon: Mail, href: "/letters/" },
+  { title: "تفاويض", icon: Truck, href: "/delegations/" },
   { title: "المحاضر", icon: ClipboardList, href: "/minutes/" },
 ];
 

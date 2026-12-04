@@ -48,9 +48,12 @@ export const contractApi = api
         keepUnusedDataFor: 3600,
       }),
 
-      /** `{ id, name }` of all contracts (name = "رقم العقد — اسم العقد"), e.g. for المستخلصات. */
-      contractOptions: build.query<NamedOption[], void>({
-        query: () => ({ url: `${RESOURCE}/options` }),
+      /**
+       * `{ id, name }` of the contracts (name = "رقم العقد — اسم العقد"), e.g. for المستخلصات; with `projectId` only
+       * that project's contracts (التفاويض).
+       */
+      contractOptions: build.query<NamedOption[], { projectId?: string } | void>({
+        query: (args) => ({ url: `${RESOURCE}/options`, params: cleanParams({ projectId: args?.projectId }) }),
         providesTags: [listTag],
       }),
 
