@@ -67,8 +67,8 @@ The backend must allow the site's origin in its CORS settings.
 
 ```
 src/
-  app/                 routes: (auth)/login, (all)/ (protected pages: home, /data, /data/<lookup>, /contracts, /advances-statements hub, /advances, /statements, /daily-summary, /minutes, /letters)
-  components/          shell, guards, module cards, ui/ (Button, Input, Modal, ...)
+  app/                 routes: (auth)/login, (all)/ (protected pages: home = التمام اليومي, /data, /data/<lookup>, /contracts, /advances, /statements, /materials-hub, /minutes, /letters)
+  components/          shell (navbar + collapsible sidebar: navigation.ts lists the sections), guards, hub cards, ui/ (Button, Input, Modal, ...)
     list/              reusable list screen: URL list state + filters (multi-value, ranges), page shell, table, toolbar
                        filters, column-header filters sent to the server (columnFilters.tsx), cells
     lookup/            name-only lookup screen (built on list/)
@@ -82,7 +82,7 @@ src/
     material-deliveries/ خامات المشاريع screen (one row per delivery): filters, totals panel, print
     contracts/         العقود screen: status + السلفة + المستخلص counters, filters, totals, print, sections form, الأوراق المستلمة
     advances/          السلف screen: حساب قيمة السلفة dialog (exact live calculation in calc.ts), also opened from a contract
-    daily-summary/     التمام اليومي dashboard: the contracts list's counters per section (one request), links to filtered lists
+    daily-summary/     التمام اليومي dashboard (the home page): the contracts list's counters per section (one request), links to filtered lists
     minutes/           المحاضر screen: project + date-range filters, long wrapping subject, print, attachments
     letters/           الجوابات screen: follow-up / commitment counters, toolbar + column filters, prints (الالتزام by project)
     statements/        المستخلصات screen + the statement dialog (also opened from a contract) and the contract section
