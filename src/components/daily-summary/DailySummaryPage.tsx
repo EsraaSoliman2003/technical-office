@@ -310,7 +310,7 @@ function DailySummaryContent() {
   );
 }
 
-/** التمام اليومي (/daily-summary): the contracts' and letters' counters per section, for all projects or one. */
+/** التمام اليومي (the home page, /): the contracts' and letters' counters per section, for all projects or one. */
 export default function DailySummaryPage() {
   return (
     <ListSuspense>
