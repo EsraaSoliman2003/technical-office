@@ -43,15 +43,12 @@ const SORT_COLUMNS: readonly ContractSortBy[] = [
   "companyName",
   "contractValue",
   "status",
-  "contractDate",
+  "boqSubmissionDate",
   "advanceStatus",
   "advanceValue",
   "createdAt",
   "updatedAt",
 ];
-
-/** The الأوراق المعلقة button's value in the السلفة row (not an advance status). */
-const PENDING_PAPERS = "hasPendingPapers";
 
 /** The pre-filled dropdowns of a new contract (from a header filter with exactly one value). */
 const PREFILL_KEYS = ["projectId", "companyId"] as const;
@@ -76,7 +73,7 @@ function printColumns(
     },
     { header: "موقف العقد", cell: (row) => statuses.nameOf(row.status) ?? row.status },
     { header: "مرحلة العقد", cell: (row) => (row.stage ? (stages.nameOf(row.stage) ?? row.stage) : "—") },
-    { header: "تاريخ التعاقد", cell: (row) => <span dir="ltr">{formatDateOnly(row.contractDate)}</span> },
+    { header: "تاريخ التسليم", cell: (row) => <span dir="ltr">{formatDateOnly(row.boqSubmissionDate)}</span> },
     { header: "موقف السلفة", cell: (row) => advanceStatuses.nameOf(row.advanceStatus) ?? row.advanceStatus },
     {
       header: "قيمة السلفة",
@@ -118,7 +115,7 @@ function StatementTotals({ item }: { item: ContractItem }) {
 function ContractsPageContent() {
   const canWrite = useCanWrite();
   const dispatch = useAppDispatch();
-  const { projects, companies, stages, statuses, advanceStatuses } = useContractLists(undefined, { full: false });
+  const { projects, companies, stages, statuses, advanceStatuses } = useContractLists();
   const { statuses: statementStatuses } = useStatementLists(undefined, { contracts: false });
   // ?statementStatus= accepts only the statuses that have a counter button (undefined while meta loads).
   const statementCounterIds = useMemo(
@@ -147,11 +144,11 @@ function ContractsPageContent() {
       { kind: "values", key: "stage", label: "مرحلة العقد", list: stages },
       {
         kind: "range",
-        key: "contractDate",
-        label: "تاريخ التعاقد",
+        key: "boqSubmissionDate",
+        label: "تاريخ التسليم",
         range: "date",
-        minKey: "contractDateFrom",
-        maxKey: "contractDateTo",
+        minKey: "boqSubmissionDateFrom",
+        maxKey: "boqSubmissionDateTo",
       },
       { kind: "values", key: "advanceStatus", label: "موقف السلفة", list: advanceStatuses },
       {
@@ -166,7 +163,7 @@ function ContractsPageContent() {
     [projects, companies, statuses, stages, advanceStatuses]
   );
 
-  // Unknown ids / statuses / stages are dropped from the URL once their lists load (hasPendingPapers: only "true").
+  // Unknown ids / statuses / stages are dropped from the URL once their lists load.
   const listOptions = useMemo<ListStateOptions<ContractSortBy>>(() => {
     const headerFilters = columnFilterOptions(filterSpecs);
     return {
@@ -178,8 +175,6 @@ function ContractsPageContent() {
       multiValueFilters: headerFilters.multiValueFilters,
       filterValues: {
         ...headerFilters.filterValues,
-        hasPendingPapers: ["true"],
-        // Only the six statuses that have a counter button (not تم الصرف), so every active filter can be cleared.
         statementStatus: statementCounterIds,
       },
     };
@@ -187,7 +182,6 @@ function ContractsPageContent() {
   const list = useListState(listOptions);
   const filters = columnFilters(list, filterSpecs);
   const counterFilters = {
-    hasPendingPapers: list.filters.hasPendingPapers,
     statementStatus: list.filters.statementStatus,
   };
   const waiting = waitingForOptions([...filters.waiting, [counterFilters.statementStatus, statementStatuses]]);
@@ -247,7 +241,7 @@ function ContractsPageContent() {
       key: "status",
       header: "موقف العقد",
       headerControl: header("status"),
-      sortKey: "status", // the server sorts in journey order (كتيبة → … → تم التعاقد)
+      sortKey: "status", // the server sorts in journey order (كتيبة → … → ايقاف)
       className: "whitespace-nowrap",
       cell: (item) => <Badge variant="primary">{statuses.nameOf(item.status) ?? item.status}</Badge>,
     },
@@ -259,12 +253,12 @@ function ContractsPageContent() {
       cell: (item) => (item.stage ? (stages.nameOf(item.stage) ?? item.stage) : "—"),
     },
     {
-      key: "contractDate",
-      header: "تاريخ التعاقد",
-      headerControl: header("contractDate"),
-      sortKey: "contractDate",
+      key: "boqSubmissionDate",
+      header: "تاريخ التسليم",
+      headerControl: header("boqSubmissionDate"),
+      sortKey: "boqSubmissionDate",
       className: "whitespace-nowrap text-muted-foreground",
-      cell: (item) => <DateOnlyText value={item.contractDate} />,
+      cell: (item) => <DateOnlyText value={item.boqSubmissionDate} />,
     },
     {
       key: "advanceStatus",
@@ -337,8 +331,7 @@ function ContractsPageContent() {
     })),
   ];
 
-  // ---- السلفة counters (the old second row): لواء · ادارة · هيئة · مركزية · الأوراق المعلقة ----
-  // One choice spread over ?advanceStatus= / ?hasPendingPapers=true; clicking the active one clears it.
+  // ---- السلفة counters ----
   const advanceCounts = listQuery.data?.advanceCounts;
   const advanceCountOf = useMemo(() => {
     if (!advanceCounts) return undefined;
@@ -346,21 +339,16 @@ function ContractsPageContent() {
     return (status: string) => byStatus.get(status) ?? 0;
   }, [advanceCounts]);
   const advanceItems = [
+    { value: null, label: "الكل" },
     ...advanceStatuses.options
       .filter((option) => ADVANCE_COUNTER_STATUSES.includes(option.value))
       .map((option) => ({ value: option.value, label: option.label, count: advanceCountOf?.(option.value) })),
-    { value: PENDING_PAPERS, label: "الأوراق المعلقة", count: advanceCounts?.pendingPapers },
   ];
-  const advanceChoice = counterFilters.hasPendingPapers
-    ? PENDING_PAPERS
-    : (singleChoiceOf(list, "advanceStatus") ?? null);
-  const chooseAdvance = (value: string | null) => {
-    if (value === null || value === advanceChoice) list.setFilters({ advanceStatus: null, hasPendingPapers: null });
-    else if (value === PENDING_PAPERS) list.setFilters({ advanceStatus: null, hasPendingPapers: "true" });
-    else list.setFilters({ advanceStatus: value, hasPendingPapers: null });
-  };
+  const advanceChoice = singleChoiceOf(list, "advanceStatus");
+  const chooseAdvance = (value: string | null) =>
+    list.setFilter("advanceStatus", value === advanceChoice ? null : value);
 
-  // ---- موقف المستخلص counters (third row): معلق · كتيبة · لواء · ادارة · هيئة · مركزية ----
+  // ---- موقف المستخلص counters (third row): كتيبة · لواء · ادارة · هيئة · مركزية · استيفاء ----
   // ?statementStatus= (click again → clear); counts from the page, the last ones kept while loading.
   const statementCounts = listQuery.data?.statementCounts;
   const statementCountOf = useMemo(() => {
@@ -368,9 +356,12 @@ function ContractsPageContent() {
     const byStatus = new Map(statementCounts.statuses.map((entry) => [entry.status, entry.count]));
     return (status: string) => byStatus.get(status) ?? 0;
   }, [statementCounts]);
-  const statementItems = statementStatuses.options
-    .filter((option) => isStatementCounterStatus(option))
-    .map((option) => ({ value: option.value, label: option.label, count: statementCountOf?.(option.value) }));
+  const statementItems = [
+    { value: null, label: "الكل" },
+    ...statementStatuses.options
+      .filter(isStatementCounterStatus)
+      .map((option) => ({ value: option.value, label: option.label, count: statementCountOf?.(option.value) })),
+  ];
   const chooseStatementStatus = (value: string | null) =>
     list.setFilter("statementStatus", value === counterFilters.statementStatus ? null : value);
 
@@ -396,7 +387,6 @@ function ContractsPageContent() {
         title: "العقود",
         filters: activeFilters([
           ...filters.printFilters,
-          ["السلفة", counterFilters.hasPendingPapers ? "الأوراق المعلقة" : undefined],
           [
             "موقف المستخلص",
             counterFilters.statementStatus

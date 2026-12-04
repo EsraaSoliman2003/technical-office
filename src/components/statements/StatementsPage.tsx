@@ -10,6 +10,7 @@ import {
   NotesCell,
   PercentText,
 } from "@/components/list/cells";
+import { columnFilterOptions, columnFilters, type ColumnFilterSpec } from "@/components/list/columnFilters";
 import { auditColumns } from "@/components/list/columns";
 import { useCanWrite } from "@/components/list/formHelpers";
 import ListPage, { ListSuspense } from "@/components/list/ListPage";
@@ -26,12 +27,23 @@ import { formatAmount, formatDateOnly } from "@/lib/numbers";
 import { statementApi, useListStatementsQuery, useRemoveStatementMutation } from "@/rtk/endpoints/statementApi";
 import { useAppDispatch } from "@/rtk/hooks";
 import type { StatementFilters, StatementItem, StatementSortBy } from "@/types/statement";
-import { statementLabel } from "./labels";
+import { STATEMENT_DATE_LABELS, statementLabel } from "./labels";
 import StatementAttachmentsDialog from "./StatementAttachmentsDialog";
 import StatementFormDialog from "./StatementFormDialog";
 import { useStatementLists } from "./useStatementLists";
 
-const SORT_COLUMNS: readonly StatementSortBy[] = ["status", "createdAt", "updatedAt"];
+const SORT_COLUMNS: readonly StatementSortBy[] = ["status", "completionReturnDate", "createdAt", "updatedAt"];
+
+const DATE_FILTERS: ColumnFilterSpec[] = [
+  {
+    kind: "range",
+    key: "completionReturnDate",
+    label: STATEMENT_DATE_LABELS.completionReturnDate,
+    range: "date",
+    minKey: "completionReturnDateFrom",
+    maxKey: "completionReturnDateTo",
+  },
+];
 
 type DialogState = { mode: "create" } | { mode: "edit"; statement: StatementItem } | null;
 
@@ -49,6 +61,7 @@ function printColumns(statuses: OptionList, installments: OptionList): PrintColu
       header: "دفعة",
       cell: (row) => (row.installment ? (installments.nameOf(row.installment) ?? row.installment) : "—"),
     },
+    { header: STATEMENT_DATE_LABELS.completionReturnDate, cell: (row) => <span dir="ltr">{formatDateOnly(row.completionReturnDate)}</span> },
     { header: "تاريخ الصرف", cell: (row) => <span dir="ltr">{formatDateOnly(row.paymentDate)}</span> },
     {
       header: "النسبة المؤوية للصرف",
@@ -69,15 +82,22 @@ function StatementsPageContent() {
       sortColumns: SORT_COLUMNS,
       defaultSortBy: "createdAt",
       defaultSortDir: "desc",
-      filterValues: { contractId: contracts.ids, status: statuses.ids, installment: installments.ids },
+      filterValues: {
+        ...columnFilterOptions(DATE_FILTERS).filterValues,
+        contractId: contracts.ids,
+        status: statuses.ids,
+        installment: installments.ids,
+      },
     }),
     [contracts.ids, statuses.ids, installments.ids]
   );
   const list = useListState(listOptions);
+  const { header, params: dateParams, printFilters } = columnFilters(list, DATE_FILTERS);
   const filters: StatementFilters = {
     contractId: list.filters.contractId,
     status: list.filters.status,
     installment: list.filters.installment,
+    ...dateParams,
   };
   const waiting = waitingForOptions([
     [filters.contractId, contracts],
@@ -91,73 +111,78 @@ function StatementsPageContent() {
   const [dialog, setDialog] = useState<DialogState>(null);
   const [viewing, setViewing] = useState<StatementItem | null>(null);
 
-  const columns = useMemo<ListColumn<StatementItem, StatementSortBy>[]>(
-    () => [
-      {
-        key: "contractNumber",
-        header: "رقم العقد",
-        className: "whitespace-nowrap font-semibold text-foreground",
-        cell: (item) => <LtrText value={item.contractNumber} />,
-      },
-      {
-        key: "contractName",
-        header: "بيان العقد",
-        className: "text-foreground",
-        cell: (item) => <NotesCell value={item.contractName} />,
-      },
-      {
-        key: "amount",
-        header: "قيمة المستخلص",
-        className: "whitespace-nowrap text-foreground",
-        cell: (item) => <AmountText value={item.amount} />,
-      },
-      {
-        key: "netPayment",
-        header: "صافي الصرف",
-        className: "whitespace-nowrap text-foreground",
-        cell: (item) => <AmountText value={item.netPayment} />,
-      },
-      {
-        key: "status",
-        header: "موقف المستخلص",
-        sortKey: "status",
-        className: "whitespace-nowrap",
-        cell: (item) => <Badge variant="primary">{statuses.nameOf(item.status) ?? item.status}</Badge>,
-      },
-      {
-        key: "installment",
-        header: "دفعة",
-        className: "whitespace-nowrap text-muted-foreground",
-        cell: (item) => (item.installment ? (installments.nameOf(item.installment) ?? item.installment) : "—"),
-      },
-      {
-        key: "paymentDate",
-        header: "تاريخ الصرف",
-        className: "whitespace-nowrap text-muted-foreground",
-        cell: (item) => <DateOnlyText value={item.paymentDate} />,
-      },
-      {
-        key: "paymentPercent",
-        header: "النسبة المؤوية للصرف",
-        className: "whitespace-nowrap text-foreground",
-        cell: (item) => <PercentText value={item.paymentPercent} />,
-      },
-      {
-        key: "attachments",
-        header: "المرفقات",
-        className: "py-1.5 whitespace-nowrap",
-        cell: (item) => (
-          <AttachmentCountButton
-            count={item.attachmentCount}
-            label={`عرض مرفقات ${statementLabel(item)}`}
-            onClick={() => setViewing(item)}
-          />
-        ),
-      },
-      ...auditColumns<StatementItem, StatementSortBy>({ createdAt: "createdAt", updatedAt: "updatedAt" }),
-    ],
-    [statuses, installments, setViewing]
-  );
+  const columns: ListColumn<StatementItem, StatementSortBy>[] = [
+  {
+    key: "contractNumber",
+    header: "رقم العقد",
+    className: "whitespace-nowrap font-semibold text-foreground",
+    cell: (item) => <LtrText value={item.contractNumber} />,
+  },
+  {
+    key: "contractName",
+    header: "بيان العقد",
+    className: "text-foreground",
+    cell: (item) => <NotesCell value={item.contractName} />,
+  },
+  {
+    key: "amount",
+    header: "قيمة المستخلص",
+    className: "whitespace-nowrap text-foreground",
+    cell: (item) => <AmountText value={item.amount} />,
+  },
+  {
+    key: "netPayment",
+    header: "صافي الصرف",
+    className: "whitespace-nowrap text-foreground",
+    cell: (item) => <AmountText value={item.netPayment} />,
+  },
+  {
+    key: "status",
+    header: "موقف المستخلص",
+    sortKey: "status",
+    className: "whitespace-nowrap",
+    cell: (item) => <Badge variant="primary">{statuses.nameOf(item.status) ?? item.status}</Badge>,
+  },
+  {
+    key: "installment",
+    header: "دفعة",
+    className: "whitespace-nowrap text-muted-foreground",
+    cell: (item) => (item.installment ? (installments.nameOf(item.installment) ?? item.installment) : "—"),
+  },
+  {
+    key: "completionReturnDate",
+    header: STATEMENT_DATE_LABELS.completionReturnDate,
+    headerControl: header("completionReturnDate"),
+    sortKey: "completionReturnDate",
+    className: "whitespace-nowrap text-muted-foreground",
+    cell: (item) => <DateOnlyText value={item.completionReturnDate} />,
+  },
+  {
+    key: "paymentDate",
+    header: "تاريخ الصرف",
+    className: "whitespace-nowrap text-muted-foreground",
+    cell: (item) => <DateOnlyText value={item.paymentDate} />,
+  },
+  {
+    key: "paymentPercent",
+    header: "النسبة المؤوية للصرف",
+    className: "whitespace-nowrap text-foreground",
+    cell: (item) => <PercentText value={item.paymentPercent} />,
+  },
+  {
+    key: "attachments",
+    header: "المرفقات",
+    className: "py-1.5 whitespace-nowrap",
+    cell: (item) => (
+      <AttachmentCountButton
+        count={item.attachmentCount}
+        label={`عرض مرفقات ${statementLabel(item)}`}
+        onClick={() => setViewing(item)}
+      />
+    ),
+  },
+  ...auditColumns<StatementItem, StatementSortBy>({ createdAt: "createdAt", updatedAt: "updatedAt" }),
+  ];
 
   // ---- موقف المستخلص counters: counts follow the other filters ----
   // The last loaded counts stay while the next page loads (no flicker when switching status).
@@ -191,6 +216,7 @@ function StatementsPageContent() {
       (rows, printedAt) => ({
         title: "المستخلصات",
         filters: activeFilters([
+          ...printFilters,
           ["رقم العقد", filterName(filters.contractId, contracts, rows, (row) => row.contractNumber)],
           ["موقف المستخلص", filters.status ? (statuses.nameOf(filters.status) ?? filters.status) : undefined],
           ["دفعة", filters.installment ? (installments.nameOf(filters.installment) ?? filters.installment) : undefined],

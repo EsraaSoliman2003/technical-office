@@ -8,6 +8,7 @@ export const STATEMENT_DATE_LABELS: Record<StatementDateField, string> = {
   managementDate: "تاريخ الادارة",
   authorityDate: "تاريخ الهيئة",
   centralDate: "ادارة مركزية",
+  completionReturnDate: "تاريخ الرجوع (استيفاء)",
   paymentDate: "تاريخ الصرف",
 };
 
@@ -19,29 +20,11 @@ export const STATEMENT_TEXT_LABELS: Record<StatementTextField, string> = {
   coding: "التكويد",
 };
 
-/**
- * The statuses shown as the contracts list's موقف المستخلص counters: معلق · كتيبة · لواء · ادارة ·
- * هيئة · مركزية. Matched by value (assumed names) or by label, so the labels and order still come
- * from `/api/statements/meta`.
- */
-export const STATEMENT_COUNTER_STATUSES = {
-  values: ["Pending", "Battalion", "Brigade", "Management", "Authority", "Central"],
-  labels: ["معلق", "كتيبة", "لواء", "ادارة", "هيئة", "مركزية"],
-} as const;
+/** Statement statuses shown in the contract counters, in the order returned by metadata. */
+const STATEMENT_COUNTER_STATUSES: readonly string[] = ["Battalion", "Brigade", "Management", "Authority", "Central", "Completion"];
 
-export function isStatementCounterStatus(option: { value: string; label: string }) {
-  return (
-    (STATEMENT_COUNTER_STATUSES.values as readonly string[]).includes(option.value) ||
-    (STATEMENT_COUNTER_STATUSES.labels as readonly string[]).includes(option.label.trim())
-  );
-}
-
-/** معلق (the first counter status; التمام اليومي leaves it out and shows كتيبة … مركزية). */
-export function isPendingStatementStatus(option: { value: string; label: string }) {
-  return (
-    option.value === STATEMENT_COUNTER_STATUSES.values[0] ||
-    option.label.trim() === STATEMENT_COUNTER_STATUSES.labels[0]
-  );
+export function isStatementCounterStatus({ value }: { value: string }) {
+  return STATEMENT_COUNTER_STATUSES.includes(value);
 }
 
 /** Name of a statement in aria-labels and confirmations: "مستخلص العقد 123 بقيمة 1,000.00". */

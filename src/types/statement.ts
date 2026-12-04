@@ -12,6 +12,7 @@ export const STATEMENT_DATE_FIELDS = [
   "managementDate",
   "authorityDate",
   "centralDate",
+  "completionReturnDate",
   "paymentDate",
 ] as const;
 export type StatementDateField = (typeof STATEMENT_DATE_FIELDS)[number];
@@ -60,12 +61,14 @@ export type StatementItem = AuditFields &
 
 export type StatementDto = StatementItem & { attachments: AttachmentDto[] };
 
-export type StatementSortBy = "status" | "createdAt" | "updatedAt";
+export type StatementSortBy = "status" | "completionReturnDate" | "createdAt" | "updatedAt";
 
 export type StatementFilters = {
   contractId?: string;
   status?: string;
   installment?: string;
+  completionReturnDateFrom?: string;
+  completionReturnDateTo?: string;
 };
 
 export type StatementListParams = ListParams<StatementSortBy> & StatementFilters;

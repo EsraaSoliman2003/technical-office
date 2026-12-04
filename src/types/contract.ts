@@ -1,7 +1,7 @@
 import type { AttachmentDto } from "./attachment";
 import type { AuditFields, ColumnFilterParams, ListParams, PagedResult } from "./paged";
 
-export type ContractAttachmentCategory = "consultantReview" | "approvedQuantities" | "irSubmittal";
+export type ContractAttachmentCategory = "consultantReview" | "approvedQuantities";
 
 /** A stage or status from `/api/contracts/meta` (labels and order come from the server). */
 export type ContractMetaItem = { value: string; label: string };
@@ -15,14 +15,8 @@ export type ContractMeta = {
 /** The journey dates ("yyyy-MM-dd" or null), in order. */
 export const CONTRACT_DATE_FIELDS = [
   "boqSubmissionDate",
-  "supplySubmissionDate",
   "authoritySubmissionDate",
-  "authorityReturnDate",
   "authorityReturnForCompletionDate",
-  "cardPrintDate",
-  "bookletsDeliveryDate",
-  "fundingDate",
-  "contractDate",
 ] as const;
 export type ContractDateField = (typeof CONTRACT_DATE_FIELDS)[number];
 
@@ -31,42 +25,26 @@ export const CONTRACT_VALUE_FIELDS = [
   "battalionValue",
   "managementValue",
   "authorityValue",
-  "discountValue",
-  "overrunValue",
-  "overrunPercent",
   "ironRate",
   "cementRate",
 ] as const;
 export type ContractValueField = (typeof CONTRACT_VALUE_FIELDS)[number];
 
-/** السلفة's dates ("yyyy-MM-dd" or null), in journey order. */
-export const CONTRACT_ADVANCE_DATE_FIELDS = [
-  "advanceBrigadeDate",
-  "advanceManagementDate",
-  "advanceAuthorityDate",
-  "advanceCentralDate",
-  "advancePaymentDate",
-] as const;
-export type ContractAdvanceDateField = (typeof CONTRACT_ADVANCE_DATE_FIELDS)[number];
-
 export type ContractItem = AuditFields &
   Record<ContractDateField, string | null> &
   Record<ContractValueField, number | null> &
-  Record<ContractAdvanceDateField, string | null> & {
+  {
     id: string;
     contractNumber: string;
     name: string;
-    projectTypeId: string | null;
-    projectTypeName: string | null;
     projectId: string;
     projectName: string;
     companyId: string;
     companyName: string;
-    /** موقف العقد: calculated by the server from the dates (never sent). */
+    /** موقف العقد: mirrors the selected stage. */
     status: string;
-    stage: string | null;
+    stage: string;
     notes: string | null;
-    returnReason: string | null;
     /** = authorityValue ?? managementValue ?? battalionValue (server). */
     contractValue: number | null;
     attachmentCounts: Record<ContractAttachmentCategory, number>;
@@ -75,7 +53,7 @@ export type ContractItem = AuditFields &
     pendingPaperCount: number;
     /** قيمة السلفة (null = none). */
     advanceValue: number | null;
-    /** موقف السلفة: calculated by the server from the advance value and dates (never sent). */
+    /** موقف السلفة: selected by the user. */
     advanceStatus: string;
     /** المستخلصات: how many, and the sum of their amounts (server). */
     statementCount: number;
@@ -93,10 +71,9 @@ export type ContractSortBy =
   | "companyName"
   | "contractValue"
   | "status"
-  | "contractDate"
+  | "boqSubmissionDate"
   | "advanceStatus"
   | "advanceValue"
-  | "advancePaymentDate"
   | "createdAt"
   | "updatedAt";
 
@@ -109,8 +86,6 @@ export type ContractFilters = {
   stage?: string;
   /** موقف السلفة. */
   advanceStatus?: string;
-  /** "true" = only contracts with pending papers (الأوراق المعلقة). */
-  hasPendingPapers?: string;
   /** Contracts with a statement in this موقف المستخلص. */
   statementStatus?: string;
 };
@@ -118,7 +93,7 @@ export type ContractFilters = {
 /**
  * The single-value filters above, plus the header filters (backend task 015): `name` (contains), `projectId` /
  * `companyId` / `status` / `stage` / `advanceStatus` (several), `contractValueMin/Max`, `advanceValueMin/Max`,
- * `contractDateFrom/To`.
+ * `boqSubmissionDateFrom/To`.
  */
 export type ContractListParams = ListParams<ContractSortBy> & ColumnFilterParams;
 
@@ -132,10 +107,9 @@ export type ContractStatusCounts = {
   statuses: { status: string; count: number }[];
 };
 
-/** The السلفة counter row (from the server): count per advance status, and contracts with pending papers. */
+/** The السلفة counter row (from the server): count per advance status. */
 export type ContractAdvanceCounts = {
   statuses: { status: string; count: number }[];
-  pendingPapers: number;
 };
 
 export type ContractPage = PagedResult<ContractItem> & {
@@ -152,7 +126,6 @@ export type SaveContractRequest = Omit<
   ContractItem,
   | keyof AuditFields
   | "id"
-  | "projectTypeName"
   | "projectName"
   | "companyName"
   | "status"
@@ -160,7 +133,6 @@ export type SaveContractRequest = Omit<
   | "attachmentCounts"
   | "paperCount"
   | "pendingPaperCount"
-  | "advanceStatus"
   | "statementCount"
   | "statementsTotal"
 >;

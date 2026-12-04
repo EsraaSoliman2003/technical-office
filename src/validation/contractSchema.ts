@@ -1,17 +1,12 @@
 import { z } from "zod";
-import { CONTRACT_ADVANCE_DATE_FIELDS, CONTRACT_DATE_FIELDS, CONTRACT_VALUE_FIELDS } from "@/types/contract";
-import { codeText, dateText, notesText, optionalText } from "./codeText";
+import { CONTRACT_DATE_FIELDS, CONTRACT_VALUE_FIELDS } from "@/types/contract";
+import { codeText, dateText, notesText } from "./codeText";
 import { optionalDecimalText } from "./decimalText";
 
 export const MAX_CONTRACT_NAME_LENGTH = 500;
-export const MAX_RETURN_REASON_LENGTH = 1000;
 
 const dates = Object.fromEntries(CONTRACT_DATE_FIELDS.map((field) => [field, dateText])) as Record<
   (typeof CONTRACT_DATE_FIELDS)[number],
-  typeof dateText
->;
-const advanceDates = Object.fromEntries(CONTRACT_ADVANCE_DATE_FIELDS.map((field) => [field, dateText])) as Record<
-  (typeof CONTRACT_ADVANCE_DATE_FIELDS)[number],
   typeof dateText
 >;
 const values = Object.fromEntries(CONTRACT_VALUE_FIELDS.map((field) => [field, optionalDecimalText(2)])) as Record<
@@ -28,18 +23,15 @@ export const getContractSchema = () => {
       .trim()
       .min(1, { message: "اسم العقد مطلوب" })
       .max(MAX_CONTRACT_NAME_LENGTH, { message: `اسم العقد يجب ألا يزيد عن ${MAX_CONTRACT_NAME_LENGTH} حرف` }),
-    projectTypeId: z.string(),
     projectId: z.string().min(1, { message: "اختر المشروع" }),
     companyId: z.string().min(1, { message: "اختر الشركة المنفذة" }),
-    /** "" = no stage. */
-    stage: z.string(),
+    stage: z.string().min(1, { message: "مرحلة العقد مطلوبة" }),
+    advanceStatus: z.string().min(1, { message: "موقف السلفة مطلوب" }),
     notes: notesText(),
-    returnReason: optionalText(MAX_RETURN_REASON_LENGTH, `سبب الرجوع يجب ألا يزيد عن ${MAX_RETURN_REASON_LENGTH} حرف`),
     ...dates,
     ...values,
     /** قيمة السلفة: optional, ≥ 0, 2 decimals. */
     advanceValue: optionalDecimalText(2),
-    ...advanceDates,
   });
 };
 

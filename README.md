@@ -94,6 +94,19 @@ src/
   types/               API types (auth, lookups, paged results)
 ```
 
+## Contracts and statements
+
+- The contract form requires مرحلة العقد. The API mirrors the selected stage in موقف العقد. Options, Arabic labels and
+  the status counter order come from `/api/contracts/meta`.
+- The form submits the selected موقف السلفة as `advanceStatus` and initially selects لا توجد سلفة. The advance
+  calculation sheet updates the amount and preserves the selected status.
+- The contracts list shows الكل and the contract statuses, the advance stages through استيفاء, and the statement
+  stages from كتيبة through استيفاء. The daily summary links to the same filtered contract lists.
+- تاريخ التسليم (`boqSubmissionDate`) appears in the contract form, table, date filter and print view. Contract
+  attachments use مراجعة استشاري and الحصر المعتمد.
+- تاريخ الرجوع (استيفاء) (`completionReturnDate`) is available in the statement form and the contract's statement
+  dialog, the statements table, its date filter and sort, and prints. استيفاء comes from `/api/statements/meta`.
+
 ## How to add a new lookup page
 
 Name-only lookups (like الجهات and القطاعات) share one screen (`src/components/lookup/LookupPage.tsx`).
