@@ -19,7 +19,7 @@ export const getProjectSchema = () => {
       { message: "نسبة التنفيذ يجب أن تكون بين 0 و 100" }
     ),
     /** "yyyy-MM-dd" from the date input, or "" (no date). */
-    startDate: z.string().refine((value) => value === "" || /^d{4}-d{2}-d{2}$/.test(value), {
+    startDate: z.string().refine((value) => value === "" || /^\d{4}-\d{2}-\d{2}$/.test(value), {
       message: "تاريخ غير صحيح",
     }),
     /** "yyyy-MM-dd" from the date input, or "" (no date). */
