@@ -1,3 +1,4 @@
+import type { NamedOption } from "@/types/options";
 import type {
   DelegationExportParams,
   DelegationItem,
@@ -44,6 +45,12 @@ export const delegationApi = api
         keepUnusedDataFor: 3600,
       }),
 
+      /** `{ id, name }` of one project's delegations (name = "رقم التفويض — رقم أمر التوريد"). */
+      delegationOptions: build.query<NamedOption[], string>({
+        query: (projectId) => ({ url: `${RESOURCE}/options`, params: { projectId } }),
+        providesTags: [listTag],
+      }),
+
       createDelegation: build.mutation<DelegationItem, SaveDelegationRequest>({
         query: (body) => ({ url: RESOURCE, method: "POST", data: body }),
         invalidatesTags: (_result, error) => (error ? [] : [listTag]),
@@ -64,6 +71,7 @@ export const delegationApi = api
 export const {
   useListDelegationsQuery,
   useDelegationMetaQuery,
+  useDelegationOptionsQuery,
   useCreateDelegationMutation,
   useUpdateDelegationMutation,
   useRemoveDelegationMutation,

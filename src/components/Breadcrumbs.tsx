@@ -10,7 +10,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   data: "البيانات",
   ...Object.fromEntries(LOOKUPS.map((lookup) => [lookup.resource, lookup.title])),
   companies: "الشركات",
-  projects: "المشاريع",
+  projects: "المشاريع والشركات",
   "company-materials": "خامات الشركات",
   "project-materials": "خامات المشاريع",
   contracts: "العقود",
