@@ -164,9 +164,10 @@ export function SelectField<TValues extends FieldValues, TOut extends FieldValue
   label,
   list,
   emptyLabel = "—",
+  required = false,
   disabled,
   error,
-}: FieldProps<TValues, TOut> & { list: OptionList; emptyLabel?: string }) {
+}: FieldProps<TValues, TOut> & { list: OptionList; emptyLabel?: string; required?: boolean }) {
   const id = useId();
   const messageId = `${id}-message`;
   const message = error ?? (list.loadError ? "تعذر تحميل القائمة" : undefined);
@@ -178,6 +179,7 @@ export function SelectField<TValues extends FieldValues, TOut extends FieldValue
         <div className="flex flex-col gap-1.5">
           <label htmlFor={id} className="text-sm font-semibold text-foreground">
             {label}
+            {required && <span aria-hidden="true" className="text-danger"> *</span>}
           </label>
           <select
             id={id}
@@ -186,6 +188,7 @@ export function SelectField<TValues extends FieldValues, TOut extends FieldValue
             value={field.value ?? ""}
             onChange={field.onChange}
             onBlur={field.onBlur}
+            required={required}
             disabled={disabled || list.loading}
             aria-invalid={error ? true : undefined}
             aria-describedby={message ? messageId : undefined}
@@ -195,7 +198,11 @@ export function SelectField<TValues extends FieldValues, TOut extends FieldValue
               error ? "border-danger" : "border-border"
             )}
           >
-            <option value="">{list.loading ? "جاري التحميل…" : emptyLabel}</option>
+            {(!required || !field.value) && (
+              <option value="" disabled={required}>
+                {list.loading ? "جاري التحميل…" : emptyLabel}
+              </option>
+            )}
             {list.options.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}

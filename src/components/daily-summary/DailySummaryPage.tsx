@@ -9,7 +9,7 @@ import { OptionFilter } from "@/components/list/OptionFilter";
 import { useListState, type ListStateOptions } from "@/components/list/useListState";
 import { useLabeledList, useOptionList, waitingForOptions } from "@/components/options/useOptionList";
 import PrintView, { activeFilters, type PrintColumn, type PrintJob } from "@/components/print/PrintView";
-import { isPendingStatementStatus, isStatementCounterStatus } from "@/components/statements/labels";
+import { isStatementCounterStatus } from "@/components/statements/labels";
 import { Button, EmptyState } from "@/components/ui";
 import { useContractMetaQuery, useListContractsQuery } from "@/rtk/endpoints/contractApi";
 import { useListLettersQuery } from "@/rtk/endpoints/letterApi";
@@ -155,17 +155,11 @@ function DailySummaryContent() {
             count: advanceCount?.(option.value),
             href: href("/contracts/", { advanceStatus: option.value, ...keep }),
           })),
-        {
-          key: "pendingPapers",
-          label: "الأوراق المعلقة",
-          count: page?.advanceCounts.pendingPapers,
-          href: href("/contracts/", { hasPendingPapers: "true", ...keep }),
-        },
       ],
     },
     {
       title: "موقف المستخلص",
-      skeletons: 6,
+      skeletons: 7,
       tiles: statementStatuses.ids && [
         {
           key: "all",
@@ -176,7 +170,7 @@ function DailySummaryContent() {
           neutral: true,
         },
         ...statementStatuses.options
-          .filter((option) => isStatementCounterStatus(option) && !isPendingStatementStatus(option))
+          .filter(isStatementCounterStatus)
           .map((option) => ({
             key: option.value,
             label: option.label,

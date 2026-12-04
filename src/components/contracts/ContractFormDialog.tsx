@@ -14,7 +14,7 @@ import { ComboboxField, DateField, DecimalField, SelectField } from "@/component
 import { FormSection as Section, ReadOnlyField } from "@/components/form/FormSection";
 import { applyServerFieldErrors, isInTopDialog, useCanWrite, useSaveShortcut } from "@/components/list/formHelpers";
 import { useListFallbackFocus } from "@/components/list/ListPage";
-import { Badge, Button, Input, Modal, Textarea } from "@/components/ui";
+import { Button, Input, Modal, Textarea } from "@/components/ui";
 import ContractStatementsSection from "@/components/statements/ContractStatementsSection";
 import { checkDecimal, formatAmount, parseDecimal } from "@/lib/numbers";
 import {
@@ -29,7 +29,6 @@ import {
 import { useAppDispatch } from "@/rtk/hooks";
 import type { AdvanceSheetItem } from "@/types/advanceSheet";
 import {
-  CONTRACT_ADVANCE_DATE_FIELDS,
   CONTRACT_DATE_FIELDS,
   CONTRACT_VALUE_FIELDS,
   type ContractAttachmentCategory,
@@ -43,13 +42,11 @@ import { MAX_NOTES_LENGTH } from "@/validation/codeText";
 import {
   getContractSchema,
   MAX_CONTRACT_NAME_LENGTH,
-  MAX_RETURN_REASON_LENGTH,
   type ContractFormValues,
   type ContractSchemaType,
 } from "@/validation/contractSchema";
 import {
   CONTRACT_ATTACHMENT_CATEGORIES,
-  CONTRACT_ADVANCE_DATE_LABELS,
   CONTRACT_ATTACHMENT_LABELS,
   CONTRACT_DATE_LABELS,
   CONTRACT_VALUE_LABELS,
@@ -68,8 +65,8 @@ type ContractFormDialogProps = {
   onCreated?: () => void;
 };
 
-/** All the dates (journey + السلفة) and all the amounts (values + قيمة السلفة) the form sends. */
-const DATE_FIELDS = [...CONTRACT_DATE_FIELDS, ...CONTRACT_ADVANCE_DATE_FIELDS] as const;
+/** All the dates and all the amounts (values + قيمة السلفة) the form sends. */
+const DATE_FIELDS = CONTRACT_DATE_FIELDS;
 type DateFieldName = (typeof DATE_FIELDS)[number];
 const AMOUNT_FIELDS = [...CONTRACT_VALUE_FIELDS, "advanceValue"] as const;
 type AmountFieldName = ContractValueField | "advanceValue";
@@ -77,12 +74,11 @@ type AmountFieldName = ContractValueField | "advanceValue";
 const FORM_FIELDS = [
   "contractNumber",
   "name",
-  "projectTypeId",
   "projectId",
   "companyId",
   "stage",
+  "advanceStatus",
   "notes",
-  "returnReason",
   ...DATE_FIELDS,
   ...AMOUNT_FIELDS,
 ] as const;
@@ -93,12 +89,11 @@ function toRequest(values: ContractSchemaType): SaveContractRequest {
   return {
     contractNumber: values.contractNumber,
     name: values.name,
-    projectTypeId: orNull(values.projectTypeId),
     projectId: values.projectId,
     companyId: values.companyId,
-    stage: orNull(values.stage),
+    stage: values.stage,
+    advanceStatus: values.advanceStatus,
     notes: orNull(values.notes),
-    returnReason: orNull(values.returnReason),
     ...(Object.fromEntries(DATE_FIELDS.map((field) => [field, orNull(values[field])])) as Pick<
       SaveContractRequest,
       DateFieldName
@@ -114,12 +109,11 @@ function savedRequestOf(contract: ContractItem): SaveContractRequest {
   return {
     contractNumber: contract.contractNumber,
     name: contract.name,
-    projectTypeId: contract.projectTypeId,
     projectId: contract.projectId,
     companyId: contract.companyId,
     stage: contract.stage,
+    advanceStatus: contract.advanceStatus,
     notes: contract.notes,
-    returnReason: contract.returnReason,
     ...(Object.fromEntries(DATE_FIELDS.map((field) => [field, contract[field]])) as Pick<
       SaveContractRequest,
       DateFieldName
@@ -138,12 +132,11 @@ function defaultValuesOf(
   return {
     contractNumber: contract?.contractNumber ?? "",
     name: contract?.name ?? "",
-    projectTypeId: contract?.projectTypeId ?? "",
     projectId: contract?.projectId ?? prefill?.projectId ?? "",
     companyId: contract?.companyId ?? prefill?.companyId ?? "",
     stage: contract?.stage ?? "",
+    advanceStatus: contract?.advanceStatus ?? "None",
     notes: contract?.notes ?? "",
-    returnReason: contract?.returnReason ?? "",
     ...(Object.fromEntries(DATE_FIELDS.map((field) => [field, contract?.[field] ?? ""])) as Pick<
       ContractFormValues,
       DateFieldName
@@ -162,7 +155,7 @@ const amountOf = (text: string | undefined) => (text && checkDecimal(text, 2) ==
 
 /**
  * Add/edit a contract in sections: بيانات العقد, التواريخ, القيم, السلفة and
- * المرفقات (three categories). موقف العقد and موقف السلفة are read-only: the server calculates them
+ * المرفقات (two categories). موقف العقد and موقف السلفة are read-only: the server calculates them
  * (shown after save). Save (button, Enter outside the text areas, or F2): create/update, then
  * upload each category's new files; a failed upload can be retried without creating the contract
  * twice. Esc closes. Once the contract is saved, الأوراق المستلمة and المستخلصات are managed below
@@ -181,10 +174,6 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
   const [contractId, setContractId] = useState<string | null>(contract?.id ?? null);
   const contractIdRef = useRef<string | null>(contract?.id ?? null);
   const savedRequestRef = useRef<SaveContractRequest | null>(contract ? savedRequestOf(contract) : null);
-  // موقف العقد: the saved value, then the server's new value after each save.
-  const [status, setStatus] = useState<string | null>(contract?.status ?? null);
-  // موقف السلفة: same (calculated by the server, never sent).
-  const [advanceStatus, setAdvanceStatus] = useState<string | null>(contract?.advanceStatus ?? null);
 
   const { currentData: details } = useGetContractQuery(contractId ?? skipToken);
   const [removeAttachment] = useRemoveContractAttachmentMutation();
@@ -196,9 +185,9 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
     defaultValues: defaultValuesOf(contract, prefill),
   });
   const { errors } = form.formState;
-  const [name, notes, returnReason, battalionValue, managementValue, authorityValue] = useWatch({
+  const [name, notes, battalionValue, managementValue, authorityValue] = useWatch({
     control: form.control,
-    name: ["name", "notes", "returnReason", "battalionValue", "managementValue", "authorityValue"],
+    name: ["name", "notes", "battalionValue", "managementValue", "authorityValue"],
   });
   const previewValue = contractValueOf({
     battalionValue: amountOf(battalionValue),
@@ -209,7 +198,7 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
   const [saving, setSaving] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  // ---- Attachments (three categories, max 10 each) ----
+  // ---- Attachments (two categories, max 10 each) ----
   const existingOf = (category: ContractAttachmentCategory) =>
     details?.attachments.filter((attachment) => attachment.category === category);
   const existingCount = (category: ContractAttachmentCategory) =>
@@ -219,19 +208,15 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
     existingCount: existingCount("approvedQuantities"),
     disabled: saving,
   });
-  const irSubmittalFiles = usePendingFiles({ existingCount: existingCount("irSubmittal"), disabled: saving });
   const filesOf: Record<ContractAttachmentCategory, PendingFiles> = {
     consultantReview: consultantReviewFiles,
     approvedQuantities: approvedQuantitiesFiles,
-    irSubmittal: irSubmittalFiles,
   };
   const consultantReviewPickRef = useRef<HTMLButtonElement>(null);
   const approvedQuantitiesPickRef = useRef<HTMLButtonElement>(null);
-  const irSubmittalPickRef = useRef<HTMLButtonElement>(null);
   const pickRefOf: Record<ContractAttachmentCategory, RefObject<HTMLButtonElement | null>> = {
     consultantReview: consultantReviewPickRef,
     approvedQuantities: approvedQuantitiesPickRef,
-    irSubmittal: irSubmittalPickRef,
   };
 
   // ---- Save ----
@@ -263,8 +248,6 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
           return;
         }
         savedRequestRef.current = request;
-        setStatus(result.data.status);
-        setAdvanceStatus(result.data.advanceStatus);
         if (!id) {
           id = result.data.id;
           contractIdRef.current = id;
@@ -318,14 +301,13 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
   } | null>(null);
   const openAdvanceSheet = (sheet: AdvanceSheetItem | undefined) =>
     setAdvanceSheetDialog({ sheet, requestedAmount: amountOf(form.getValues("advanceValue")) });
-  // The server set this contract's قيمة السلفة / موقف السلفة from the sheet: take them, so a later
+  // The server set this contract's قيمة السلفة from the sheet, so a later
   // contract save doesn't send the old قيمة السلفة back.
   const applyAdvanceSheet = (sheet: AdvanceSheetItem) => {
     form.setValue("advanceValue", sheet.requestedAmount === null ? "" : formatAmount(sheet.requestedAmount));
     if (savedRequestRef.current) {
       savedRequestRef.current = { ...savedRequestRef.current, advanceValue: sheet.requestedAmount };
     }
-    setAdvanceStatus(sheet.advanceStatus);
   };
 
   return (
@@ -385,13 +367,6 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
               />
               <ComboboxField
                 {...common}
-                name="projectTypeId"
-                label="نوع المشروع"
-                list={lists.projectTypes}
-                error={errors.projectTypeId?.message}
-              />
-              <ComboboxField
-                {...common}
                 name="projectId"
                 label="اسم المشروع"
                 list={lists.projects}
@@ -411,16 +386,10 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
                 name="stage"
                 label="مرحلة العقد"
                 list={lists.stages}
-                emptyLabel="بدون"
+                required
+                emptyLabel="اختر مرحلة العقد"
                 error={errors.stage?.message}
               />
-              <ReadOnlyField label="موقف العقد">
-                {status ? (
-                  <Badge variant="primary">{lists.statuses.nameOf(status) ?? status}</Badge>
-                ) : (
-                  <span className="text-muted-foreground">يُحسب من التواريخ بعد الحفظ</span>
-                )}
-              </ReadOnlyField>
             </div>
             <Textarea
               label="اسم العقد"
@@ -446,26 +415,13 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
           <Section title="التواريخ">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {CONTRACT_DATE_FIELDS.map((field) => (
-                <div key={field} className="contents">
-                  <DateField
-                    {...common}
-                    name={field}
-                    label={CONTRACT_DATE_LABELS[field]}
-                    error={errors[field]?.message}
-                  />
-                  {field === "authorityReturnForCompletionDate" && (
-                    <Textarea
-                      label="سبب الرجوع (استيفاء)"
-                      rows={2}
-                      readOnly={saving}
-                      error={errors.returnReason?.message}
-                      length={returnReason?.length ?? 0}
-                      maxChars={MAX_RETURN_REASON_LENGTH}
-                      containerClassName="sm:col-span-1 lg:col-span-2"
-                      {...form.register("returnReason")}
-                    />
-                  )}
-                </div>
+                <DateField
+                  key={field}
+                  {...common}
+                  name={field}
+                  label={CONTRACT_DATE_LABELS[field]}
+                  error={errors[field]?.message}
+                />
               ))}
             </div>
           </Section>
@@ -506,22 +462,14 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
                   decimals={2}
                   error={errors.advanceValue?.message}
                 />
-                {CONTRACT_ADVANCE_DATE_FIELDS.map((field) => (
-                  <DateField
-                    key={field}
-                    {...common}
-                    name={field}
-                    label={CONTRACT_ADVANCE_DATE_LABELS[field]}
-                    error={errors[field]?.message}
-                  />
-                ))}
-                <ReadOnlyField label="موقف السلفة">
-                  {advanceStatus ? (
-                    <Badge variant="primary">{lists.advanceStatuses.nameOf(advanceStatus) ?? advanceStatus}</Badge>
-                  ) : (
-                    <span className="text-muted-foreground">يُحسب بعد الحفظ</span>
-                  )}
-                </ReadOnlyField>
+                <SelectField
+                  {...common}
+                  name="advanceStatus"
+                  label="موقف السلفة"
+                  list={lists.advanceStatuses}
+                  required
+                  error={errors.advanceStatus?.message}
+                />
                 {contractId && canWrite && (
                   <AdvanceSheetButton
                     contractId={contractId}
