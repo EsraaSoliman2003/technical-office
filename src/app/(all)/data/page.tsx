@@ -51,7 +51,6 @@ const sections: DataSection[] = [
     items: [
       // One page for both (a project with its company); /data/companies/ redirects to it.
       { title: "المشاريع والشركات", icon: Briefcase, href: "/data/projects/" },
-      { lookup: "transport-companies", icon: Truck },
       // انواع المشاريع is hidden from this hub (the page still works at /data/project-types/).
     ],
   },
@@ -63,6 +62,7 @@ const sections: DataSection[] = [
       { title: "خامات المشاريع", icon: PackageOpen, href: "/data/project-materials/" },
       { lookup: "factories", icon: Factory },
       { lookup: "mixers", icon: FlaskConical },
+      { lookup: "transport-companies", icon: Truck },
     ],
   },
   {
