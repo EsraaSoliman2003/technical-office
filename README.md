@@ -112,6 +112,13 @@ src/
   each line value and the total immediately. صافي الصرف is the statement amount minus the materials total, with the
   API computing the saved values.
 
+## Delegations and company material withdrawals
+
+- The delegation form records the project code, project item, date and material type alongside the existing fields.
+- In خامات الشركات, select the project and then رقم التفويض to link a withdrawal. The list and print view show the linked number.
+- The delegation list and print view show المنصرف من التصديق and الكمية المتبقية. The API sums active linked withdrawals
+  and subtracts that total from the delegated quantity.
+
 ## How to add a new lookup page
 
 Name-only lookups (like الجهات and القطاعات) share one screen (`src/components/lookup/LookupPage.tsx`).

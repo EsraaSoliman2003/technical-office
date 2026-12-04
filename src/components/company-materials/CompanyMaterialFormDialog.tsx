@@ -25,6 +25,7 @@ import {
   useRemoveCompanyMaterialAttachmentMutation,
   useUpdateCompanyMaterialMutation,
 } from "@/rtk/endpoints/companyMaterialApi";
+import { useDelegationOptionsQuery } from "@/rtk/endpoints/delegationApi";
 import { useAppDispatch } from "@/rtk/hooks";
 import type {
   CompanyMaterialFilters,
@@ -38,7 +39,7 @@ import {
   type CompanyMaterialFormValues,
   type CompanyMaterialSchemaType,
 } from "@/validation/companyMaterialSchema";
-import type { OptionList } from "@/components/options/useOptionList";
+import { useOptionList, type OptionList } from "@/components/options/useOptionList";
 import { useOptionLists } from "./useOptionLists";
 
 type CompanyMaterialFormDialogProps = {
@@ -53,6 +54,7 @@ type CompanyMaterialFormDialogProps = {
 
 const FORM_FIELDS = [
   "loadingPermitNumber",
+  "delegationId",
   "projectId",
   "materialId",
   "companyId",
@@ -64,6 +66,7 @@ const FORM_FIELDS = [
 function toRequest(values: CompanyMaterialSchemaType): SaveCompanyMaterialRequest {
   return {
     loadingPermitNumber: values.loadingPermitNumber || null,
+    delegationId: values.delegationId || null,
     projectId: values.projectId,
     materialId: values.materialId,
     companyId: values.companyId,
@@ -76,6 +79,7 @@ function toRequest(values: CompanyMaterialSchemaType): SaveCompanyMaterialReques
 function savedRequestOf(item: CompanyMaterialItem): SaveCompanyMaterialRequest {
   return {
     loadingPermitNumber: item.loadingPermitNumber,
+    delegationId: item.delegationId ?? null,
     projectId: item.projectId,
     materialId: item.materialId,
     companyId: item.companyId,
@@ -123,6 +127,7 @@ export default function CompanyMaterialFormDialog({
     resolver: zodResolver(getCompanyMaterialSchema()),
     defaultValues: {
       loadingPermitNumber: item?.loadingPermitNumber ?? "",
+      delegationId: item?.delegationId ?? "",
       projectId: item?.projectId ?? prefill?.projectId ?? "",
       materialId: item?.materialId ?? prefill?.materialId ?? "",
       companyId: item?.companyId ?? prefill?.companyId ?? "",
@@ -132,7 +137,13 @@ export default function CompanyMaterialFormDialog({
     },
   });
   const { errors } = form.formState;
-  const notes = useWatch({ control: form.control, name: "notes" });
+  const [notes, projectId] = useWatch({ control: form.control, name: ["notes", "projectId"] });
+  const ownDelegation = item?.projectId === projectId ? item : undefined;
+  const delegations = useOptionList(
+    useDelegationOptionsQuery(projectId || skipToken),
+    ownDelegation?.delegationId,
+    ownDelegation?.delegationNumber
+  );
 
   const [saving, setSaving] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -226,6 +237,9 @@ export default function CompanyMaterialFormDialog({
       required
       disabled={saving}
       error={errors[name]?.message}
+      onValueChange={name === "projectId" ? (value) => {
+        if (value !== projectId) form.setValue("delegationId", "");
+      } : undefined}
     />
   );
 
@@ -282,6 +296,14 @@ export default function CompanyMaterialFormDialog({
             {...form.register("loadingPermitNumber")}
           />
           {select("projectId", "اسم المشروع", lists.projects)}
+          <ComboboxField
+            control={form.control}
+            name="delegationId"
+            label="رقم التفويض"
+            list={delegations}
+            disabled={saving || !projectId}
+            error={errors.delegationId?.message}
+          />
           {select("materialId", "الخامة", lists.materials)}
           {select("companyId", "الشركة المنفذة", lists.companies)}
           <QuantityField

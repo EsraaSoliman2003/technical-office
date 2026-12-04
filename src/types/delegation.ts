@@ -4,14 +4,19 @@ import type { AuditFields, ColumnFilterParams, ListParams, PagedResult } from ".
  * موقف التفويض (exact names; the Arabic labels come from `/api/delegations/meta`). Placeholder values until the
  * client gives the real list.
  */
+export type DelegationMaterialType = "Iron" | "Cement";
+
 export type DelegationStatus = "New" | "InProgress" | "Completed" | "Cancelled";
 
 /** تفاويض: one delegation of a supply order (أمر توريد). Related names still show after the record is deleted. */
 export type DelegationItem = AuditFields & {
   id: string;
-  /** كود المشروع. */
   projectId: string;
   projectName: string;
+  projectCode: string | null;
+  projectItem: string | null;
+  delegationDate: string | null;
+  materialType: DelegationMaterialType | null;
   /** رقم أمر التوريد. */
   contractId: string;
   contractNumber: string;
@@ -20,6 +25,8 @@ export type DelegationItem = AuditFields & {
   delegationNumber: string;
   /** كمية التفويض (up to 3 decimals). */
   quantity: number;
+  issuedQuantity: number;
+  remainingQuantity: number;
   /** اسم المصنع. */
   factoryId: string;
   factoryName: string;
@@ -54,10 +61,17 @@ export type DelegationExportParams = Omit<ListParams<DelegationSortBy>, "page" |
 export type DelegationPage = PagedResult<DelegationItem> & { totalQuantity: number };
 
 /** The statuses with their Arabic labels, in order. */
-export type DelegationMeta = { statuses: { value: DelegationStatus; label: string }[] };
+export type DelegationMeta = {
+  statuses: { value: DelegationStatus; label: string }[];
+  materialTypes: { value: DelegationMaterialType; label: string }[];
+};
 
 export type SaveDelegationRequest = {
   projectId: string;
+  projectCode: string | null;
+  projectItem: string | null;
+  delegationDate: string | null;
+  materialType: DelegationMaterialType | null;
   contractId: string;
   delegationNumber: string;
   quantity: number;

@@ -16,11 +16,11 @@ const RESOURCE = "company-materials";
 const listTag = { type: "CompanyMaterial" as const, id: "LIST" };
 const itemTag = (id: string) => ({ type: "CompanyMaterial" as const, id });
 /** Rows show project, material and company names: refetch when one of those is renamed. */
-const nameTags = [projectListTag, companyListTag, lookupChangedTag("materials")];
+const nameTags = [projectListTag, companyListTag, lookupChangedTag("materials"), { type: "Delegation" as const, id: "LIST" }];
 
 /** خامات الشركات (`/api/company-materials`): list with total quantity, export, CRUD, attachments (البوليصة). */
 export const companyMaterialApi = api
-  .enhanceEndpoints({ addTagTypes: ["CompanyMaterial", "Project", "Company", "Lookup"] })
+  .enhanceEndpoints({ addTagTypes: ["CompanyMaterial", "Project", "Company", "Lookup", "Delegation"] })
   .injectEndpoints({
     endpoints: (build) => ({
       listCompanyMaterials: build.query<CompanyMaterialPage, CompanyMaterialListParams>({

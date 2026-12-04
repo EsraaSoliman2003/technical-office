@@ -4,7 +4,7 @@ import { useId, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { ComboboxField, QuantityField, SelectField } from "@/components/form/fields";
+import { ComboboxField, DateField, QuantityField, SelectField } from "@/components/form/fields";
 import { applyServerFieldErrors, isInTopDialog, useSaveShortcut } from "@/components/list/formHelpers";
 import { useListFallbackFocus } from "@/components/list/ListPage";
 import { Button, Input, Modal } from "@/components/ui";
@@ -22,7 +22,7 @@ import { useDelegationLists } from "./useDelegationLists";
 type DelegationFormDialogProps = {
   /** Delegation to edit; omit to add a new one. */
   item?: DelegationItem;
-  /** When adding: the list's project filter (exactly one chosen) pre-fills كود المشروع. */
+  /** When adding: the list's project filter (exactly one chosen) pre-fills اسم المشروع. */
   prefillProjectId?: string;
   onClose: () => void;
   /** Called after the delegation was created. */
@@ -31,6 +31,10 @@ type DelegationFormDialogProps = {
 
 const FORM_FIELDS = [
   "projectId",
+  "projectCode",
+  "projectItem",
+  "delegationDate",
+  "materialType",
   "contractId",
   "delegationNumber",
   "quantity",
@@ -43,6 +47,10 @@ const FORM_FIELDS = [
 function toRequest(values: DelegationSchemaType): SaveDelegationRequest {
   return {
     projectId: values.projectId,
+    projectCode: values.projectCode || null,
+    projectItem: values.projectItem || null,
+    delegationDate: values.delegationDate || null,
+    materialType: values.materialType || null,
     contractId: values.contractId,
     delegationNumber: values.delegationNumber,
     quantity: parseDecimal(values.quantity) ?? 0,
@@ -74,6 +82,10 @@ export default function DelegationFormDialog({
     resolver: zodResolver(getDelegationSchema()),
     defaultValues: {
       projectId: item?.projectId ?? prefillProjectId ?? "",
+      projectCode: item?.projectCode ?? "",
+      projectItem: item?.projectItem ?? "",
+      delegationDate: item?.delegationDate ?? "",
+      materialType: item?.materialType ?? "",
       contractId: item?.contractId ?? "",
       delegationNumber: item?.delegationNumber ?? "",
       quantity: item ? formatQuantity(item.quantity) : "",
@@ -158,10 +170,18 @@ export default function DelegationFormDialog({
         }}
         className="grid grid-cols-1 gap-4 sm:grid-cols-2"
       >
+        <Input
+          label="كود المشروع"
+          dir="ltr"
+          autoComplete="off"
+          readOnly={saving}
+          error={errors.projectCode?.message}
+          {...form.register("projectCode")}
+        />
         <ComboboxField
           {...common}
           name="projectId"
-          label="كود المشروع"
+          label="اسم المشروع"
           list={lists.projects}
           required
           error={errors.projectId?.message}
@@ -169,6 +189,13 @@ export default function DelegationFormDialog({
             // أمر التوريد belongs to a project: choose it again for the new one.
             if (value !== projectId) form.setValue("contractId", "");
           }}
+        />
+        <Input
+          label="الجزء أو البند"
+          autoComplete="off"
+          readOnly={saving}
+          error={errors.projectItem?.message}
+          {...form.register("projectItem")}
         />
         <ComboboxField
           {...common}
@@ -187,6 +214,15 @@ export default function DelegationFormDialog({
           readOnly={saving}
           error={errors.delegationNumber?.message}
           {...form.register("delegationNumber")}
+        />
+        <DateField {...common} name="delegationDate" label="تاريخ التفويض" error={errors.delegationDate?.message} />
+        <SelectField
+          {...common}
+          name="materialType"
+          label="نوع الخامة"
+          list={lists.materialTypes}
+          emptyLabel="اختر"
+          error={errors.materialType?.message}
         />
         <QuantityField {...common} name="quantity" label="كمية التفويض" error={errors.quantity?.message} />
         <ComboboxField
