@@ -8,10 +8,13 @@ import { useLookupOptionsQuery } from "@/rtk/endpoints/lookupApi";
 import { useProjectOptionsQuery } from "@/rtk/endpoints/projectApi";
 import type { DelegationItem } from "@/types/delegation";
 
-/** موقف التفويض with its Arabic labels (`/api/delegations/meta`). */
-export function useDelegationStatusList() {
+/** Metadata-backed lists for delegation status and material type. */
+export function useDelegationMetaLists() {
   const meta = useDelegationMetaQuery();
-  return useLabeledList(meta.currentData?.statuses, meta.isLoading, meta.isError);
+  return {
+    statuses: useLabeledList(meta.currentData?.statuses, meta.isLoading, meta.isError),
+    materialTypes: useLabeledList(meta.currentData?.materialTypes, meta.isLoading, meta.isError),
+  };
 }
 
 /**
@@ -35,7 +38,7 @@ export function useDelegationLists(record: DelegationItem | undefined, projectId
       record?.transportCompanyId,
       record?.transportCompanyName
     ),
-    statuses: useDelegationStatusList(),
+    ...useDelegationMetaLists(),
   };
 }
 

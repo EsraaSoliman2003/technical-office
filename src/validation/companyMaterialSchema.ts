@@ -8,6 +8,7 @@ export const getCompanyMaterialSchema = () => {
   return z.object({
     /** Optional; Arabic-Indic digits are converted to Latin. */
     loadingPermitNumber: codeText(50, "رقم البوليصة"),
+    delegationId: z.string(),
     projectId: z.string().min(1, { message: "اختر المشروع" }),
     materialId: z.string().min(1, { message: "اختر الخامة" }),
     companyId: z.string().min(1, { message: "اختر الشركة المنفذة" }),

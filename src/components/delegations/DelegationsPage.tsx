@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { skipToken } from "@reduxjs/toolkit/query";
-import { LtrText, QuantityText } from "@/components/list/cells";
+import { DateOnlyText, LtrText, QuantityText } from "@/components/list/cells";
 import {
   columnFilterOptions,
   columnFilters,
@@ -28,7 +28,7 @@ import { useAppDispatch } from "@/rtk/hooks";
 import type { DelegationItem, DelegationSortBy, DelegationStatus } from "@/types/delegation";
 import DelegationFormDialog from "./DelegationFormDialog";
 import { delegationLabel } from "./labels";
-import { useDelegationStatusList } from "./useDelegationLists";
+import { useDelegationMetaLists } from "./useDelegationLists";
 
 const SORT_COLUMNS: readonly DelegationSortBy[] = [
   "projectName",
@@ -58,13 +58,13 @@ function DelegationsPageContent() {
   const contracts = useOptionList(useContractOptionsQuery());
   const factories = useOptionList(useLookupOptionsQuery("factories"));
   const transportCompanies = useOptionList(useLookupOptionsQuery("transport-companies"));
-  const statuses = useDelegationStatusList();
+  const { statuses, materialTypes } = useDelegationMetaLists();
   const statusName = (status: DelegationStatus) => statuses.nameOf(status) ?? status;
 
   // The column-header filters (sent to the server, so they cover every page, the total and the print).
   const filterSpecs = useMemo<ColumnFilterSpec[]>(
     () => [
-      { kind: "values", key: "projectId", label: "كود المشروع", list: projects },
+      { kind: "values", key: "projectId", label: "اسم المشروع", list: projects },
       { kind: "values", key: "contractId", label: "رقم أمر التوريد", list: contracts },
       { kind: "text", key: "delegationNumber", label: "رقم التفويض", ltr: true },
       {
@@ -107,12 +107,24 @@ function DelegationsPageContent() {
   // Not memoized by hand: the React Compiler does it (the header controls change with the URL).
   const columns: ListColumn<DelegationItem, DelegationSortBy>[] = [
     {
-      key: "projectName",
+      key: "projectCode",
       header: "كود المشروع",
+      className: "whitespace-nowrap",
+      cell: (item) => <LtrText value={item.projectCode} />,
+    },
+    {
+      key: "projectName",
+      header: "اسم المشروع",
       headerControl: header("projectId"),
       sortKey: "projectName",
       className: "min-w-48 font-semibold text-foreground",
       cell: (item) => item.projectName,
+    },
+    {
+      key: "projectItem",
+      header: "الجزء أو البند",
+      className: "min-w-36",
+      cell: (item) => item.projectItem || "—",
     },
     {
       key: "contractNumber",
@@ -135,12 +147,36 @@ function DelegationsPageContent() {
       cell: (item) => <LtrText value={item.delegationNumber} />,
     },
     {
+      key: "delegationDate",
+      header: "تاريخ التفويض",
+      className: "whitespace-nowrap",
+      cell: (item) => <DateOnlyText value={item.delegationDate} />,
+    },
+    {
+      key: "materialType",
+      header: "نوع الخامة",
+      className: "whitespace-nowrap",
+      cell: (item) => materialTypes.nameOf(item.materialType) ?? "—",
+    },
+    {
       key: "quantity",
       header: "كمية التفويض",
       headerControl: header("quantity"),
       sortKey: "quantity",
       className: "whitespace-nowrap text-foreground",
       cell: (item) => <QuantityText value={item.quantity} />,
+    },
+    {
+      key: "issuedQuantity",
+      header: "المنصرف من التصديق",
+      className: "whitespace-nowrap",
+      cell: (item) => <QuantityText value={item.issuedQuantity} />,
+    },
+    {
+      key: "remainingQuantity",
+      header: "الكمية المتبقية",
+      className: "whitespace-nowrap",
+      cell: (item) => <QuantityText value={item.remainingQuantity} />,
     },
     {
       key: "factoryName",
@@ -178,10 +214,16 @@ function DelegationsPageContent() {
 
   // ---- طباعة / PDF: all rows for the current filters and sort → print view ----
   const printColumns: PrintColumn<DelegationItem>[] = [
-    { header: "كود المشروع", cell: (row) => row.projectName },
+    { header: "كود المشروع", cell: (row) => <LtrText value={row.projectCode} /> },
+    { header: "اسم المشروع", cell: (row) => row.projectName },
+    { header: "الجزء أو البند", cell: (row) => row.projectItem || "—", multiline: true },
     { header: "رقم أمر التوريد", cell: (row) => <LtrText value={row.contractNumber} /> },
     { header: "رقم التفويض", cell: (row) => <LtrText value={row.delegationNumber} /> },
+    { header: "تاريخ التفويض", cell: (row) => <DateOnlyText value={row.delegationDate} /> },
+    { header: "نوع الخامة", cell: (row) => materialTypes.nameOf(row.materialType) ?? "—" },
     { header: "كمية التفويض", cell: (row) => <QuantityText value={row.quantity} /> },
+    { header: "المنصرف من التصديق", cell: (row) => <QuantityText value={row.issuedQuantity} /> },
+    { header: "الكمية المتبقية", cell: (row) => <QuantityText value={row.remainingQuantity} /> },
     { header: "اسم المصنع", cell: (row) => row.factoryName },
     { header: "شركة النقل", cell: (row) => row.transportCompanyName },
     { header: "موقف التفويض", cell: (row) => statusName(row.status) },
@@ -217,7 +259,7 @@ function DelegationsPageContent() {
       query={query}
       columns={columns}
       itemLabel={delegationLabel}
-      minWidthClassName="min-w-[1700px]"
+      minWidthClassName="min-w-[2350px]"
       canWrite={canWrite}
       onAdd={() => setDialog({ mode: "create" })}
       onEdit={(item) => setDialog({ mode: "edit", item })}
@@ -228,7 +270,7 @@ function DelegationsPageContent() {
         // The same URL keys as the matching column headers (one choice here; several there).
         <>
           <OptionFilter
-            label="كود المشروع"
+            label="اسم المشروع"
             allLabel="كل المشاريع"
             list={projects}
             value={singleChoiceOf(list, "projectId")}

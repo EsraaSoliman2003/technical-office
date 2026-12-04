@@ -4,6 +4,7 @@ import type { AuditFields, ColumnFilterParams, ListParams, PagedResult } from ".
 export type CompanyMaterialItem = AuditFields & {
   id: string;
   loadingPermitNumber: string | null;
+  delegationId: string | null;
   projectId: string;
   projectName: string;
   materialId: string;
@@ -14,6 +15,7 @@ export type CompanyMaterialItem = AuditFields & {
   receivingEngineer: string | null;
   notes: string | null;
   attachmentCount: number;
+  delegationNumber: string | null;
 };
 
 export type CompanyMaterialDto = CompanyMaterialItem & { attachments: AttachmentDto[] };
@@ -43,6 +45,7 @@ export type CompanyMaterialPage = PagedResult<CompanyMaterialItem> & { totalQuan
 
 export type SaveCompanyMaterialRequest = {
   loadingPermitNumber: string | null;
+  delegationId: string | null;
   projectId: string;
   materialId: string;
   companyId: string;

@@ -19,13 +19,14 @@ const itemTag = (id: string) => ({ type: "Delegation" as const, id });
 const nameTags = [
   projectListTag,
   { type: "Contract" as const, id: "LIST" },
+  { type: "CompanyMaterial" as const, id: "LIST" },
   lookupChangedTag("factories"),
   lookupChangedTag("transport-companies"),
 ];
 
 /** تفاويض (`/api/delegations`): list with the total quantity, export, meta, CRUD. */
 export const delegationApi = api
-  .enhanceEndpoints({ addTagTypes: ["Delegation", "Project", "Contract", "Lookup"] })
+  .enhanceEndpoints({ addTagTypes: ["Delegation", "Project", "Contract", "Lookup", "CompanyMaterial"] })
   .injectEndpoints({
     endpoints: (build) => ({
       listDelegations: build.query<DelegationPage, DelegationListParams>({

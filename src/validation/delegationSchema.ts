@@ -1,13 +1,19 @@
 import { z } from "zod";
-import { codeText, optionalText } from "./codeText";
+import { codeText, dateText, optionalText } from "./codeText";
 import { quantityText } from "./decimalText";
 
 export const MAX_DELEGATION_NUMBER_LENGTH = 50;
 export const MAX_SUB_UNIT_LENGTH = 200;
+export const MAX_PROJECT_CODE_LENGTH = 50;
+export const MAX_PROJECT_ITEM_LENGTH = 200;
 
 export const getDelegationSchema = () => {
   return z.object({
     projectId: z.string().min(1, { message: "اختر المشروع" }),
+    projectCode: codeText(MAX_PROJECT_CODE_LENGTH, "كود المشروع"),
+    projectItem: optionalText(MAX_PROJECT_ITEM_LENGTH, "الجزء أو البند يجب ألا يزيد عن 200 حرف"),
+    delegationDate: dateText,
+    materialType: z.enum(["", "Iron", "Cement"]),
     contractId: z.string().min(1, { message: "اختر أمر التوريد" }),
     /** Required; Arabic-Indic digits → Latin, trimmed. */
     delegationNumber: codeText(MAX_DELEGATION_NUMBER_LENGTH, "رقم التفويض").refine((value) => value !== "", {
