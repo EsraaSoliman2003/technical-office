@@ -29,7 +29,13 @@ export function ComboboxField<TValues extends FieldValues, TOut extends FieldVal
   required = false,
   disabled,
   error,
-}: FieldProps<TValues, TOut> & { list: OptionList; required?: boolean }) {
+  onValueChange,
+}: FieldProps<TValues, TOut> & {
+  list: OptionList;
+  required?: boolean;
+  /** Called after the user picks (or clears) a value, e.g. to clear a field that depends on it. */
+  onValueChange?: (value: string) => void;
+}) {
   return (
     <Controller
       control={control}
@@ -41,7 +47,10 @@ export function ComboboxField<TValues extends FieldValues, TOut extends FieldVal
           clearable={!required}
           options={list.options}
           value={field.value ?? ""}
-          onChange={field.onChange}
+          onChange={(value) => {
+            field.onChange(value);
+            onValueChange?.(value);
+          }}
           onBlur={field.onBlur}
           inputRef={field.ref}
           loading={list.loading}
