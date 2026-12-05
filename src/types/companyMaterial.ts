@@ -1,7 +1,27 @@
 import type { AttachmentDto } from "./attachment";
 import type { AuditFields, ColumnFilterParams, ListParams, PagedResult } from "./paged";
 
-export type CompanyMaterialItem = AuditFields & {
+export type CementType = "Bulk" | "Packaged";
+export type CementSource = "Delegation" | "SupplyOrder";
+export type CompanyMaterialKind = "Iron" | "Cement";
+
+export type CompanyMaterialMeta = {
+  materialKinds: { materialId: string; kind: CompanyMaterialKind }[];
+  ironDiameters: number[];
+  cementTypes: { value: CementType; label: string }[];
+  cementSources: { value: CementSource; label: string }[];
+};
+
+type CompanyMaterialDetails = {
+  shippingCompanyId: string | null;
+  ironDiameter: number | null;
+  ironPackageQuantity: number | null;
+  cementType: CementType | null;
+  cementStationId: string | null;
+  cementSource: CementSource | null;
+};
+
+export type CompanyMaterialItem = AuditFields & CompanyMaterialDetails & {
   id: string;
   loadingPermitNumber: string | null;
   delegationId: string | null;
@@ -16,6 +36,9 @@ export type CompanyMaterialItem = AuditFields & {
   notes: string | null;
   attachmentCount: number;
   delegationNumber: string | null;
+  shippingCompanyName: string | null;
+  cementStationName: string | null;
+  isSiteAged: boolean;
 };
 
 export type CompanyMaterialDto = CompanyMaterialItem & { attachments: AttachmentDto[] };
@@ -43,7 +66,7 @@ export type CompanyMaterialExportParams = Omit<ListParams<CompanyMaterialSortBy>
 /** The page plus the total quantity of all rows matching the filters. */
 export type CompanyMaterialPage = PagedResult<CompanyMaterialItem> & { totalQuantity: number };
 
-export type SaveCompanyMaterialRequest = {
+export type SaveCompanyMaterialRequest = CompanyMaterialDetails & {
   loadingPermitNumber: string | null;
   delegationId: string | null;
   projectId: string;

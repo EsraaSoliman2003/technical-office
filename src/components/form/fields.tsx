@@ -30,11 +30,13 @@ export function ComboboxField<TValues extends FieldValues, TOut extends FieldVal
   disabled,
   error,
   onValueChange,
+  portalList,
   placeholder = "اكتب للبحث أو اختر من القائمة",
   emptyText,
 }: FieldProps<TValues, TOut> & {
   list: OptionList;
   required?: boolean;
+  portalList?: boolean;
   placeholder?: string;
   emptyText?: string;
   /** Called after the user picks (or clears) a value, e.g. to clear a field that depends on it. */
@@ -49,6 +51,7 @@ export function ComboboxField<TValues extends FieldValues, TOut extends FieldVal
           label={label}
           required={required}
           clearable={!required}
+          portalList={portalList}
           options={list.options}
           value={field.value ?? ""}
           onChange={(value) => {
@@ -172,7 +175,13 @@ export function SelectField<TValues extends FieldValues, TOut extends FieldValue
   required = false,
   disabled,
   error,
-}: FieldProps<TValues, TOut> & { list: OptionList; emptyLabel?: string; required?: boolean }) {
+  onValueChange,
+}: FieldProps<TValues, TOut> & {
+  list: OptionList;
+  emptyLabel?: string;
+  required?: boolean;
+  onValueChange?: (value: string) => void;
+}) {
   const id = useId();
   const messageId = `${id}-message`;
   const message = error ?? (list.loadError ? "تعذر تحميل القائمة" : undefined);
@@ -191,7 +200,10 @@ export function SelectField<TValues extends FieldValues, TOut extends FieldValue
             name={field.name}
             ref={field.ref}
             value={field.value ?? ""}
-            onChange={field.onChange}
+            onChange={(event) => {
+              field.onChange(event);
+              onValueChange?.(event.target.value);
+            }}
             onBlur={field.onBlur}
             required={required}
             disabled={disabled || list.loading}

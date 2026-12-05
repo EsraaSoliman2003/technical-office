@@ -1,29 +1,34 @@
 import { z } from "zod";
-import { codeText, dateText, notesText, optionalText } from "./codeText";
-import { quantityText } from "./decimalText";
+import { codeText, dateText, notesText } from "./codeText";
+import { checkDecimal, parseDecimal } from "@/lib/numbers";
+import { optionalDecimalText, quantityText } from "./decimalText";
 
 /** Ids of the optional dropdowns: "" = none. */
 const optionalId = z.string();
 
 export const getMaterialDeliverySchema = () => {
   return z.object({
-    authorizationNumber: codeText(50, "رقم التفويض"),
-    projectTypeId: optionalId,
     projectId: z.string().min(1, { message: "اختر المشروع" }),
     billOfLadingNumber: codeText(50, "رقم البوليصة"),
     billDate: dateText,
+    delegationId: optionalId,
+    ironDiameter: z.string(),
+    ironPackageQuantity: optionalDecimalText(3).refine(
+      (v) => checkDecimal(v, 3) !== "ok" || (parseDecimal(v) ?? 0) > 0,
+      { message: "الكمية بالطرد يجب أن تكون أكبر من صفر" }
+    ),
+    cementType: z.enum(["", "Bulk", "Packaged"]),
+    cementStationId: optionalId,
     quantity: quantityText(),
     materialId: z.string().min(1, { message: "اختر الخامة" }),
-    loadingPermitNumber: codeText(50, "اذن التحميل"),
-    salesOrderNumber: codeText(50, "رقم امر البيع"),
-    vehicleNumber: codeText(50, "رقم السيارة"),
-    driverName: optionalText(200, "اسم السائق يجب ألا يزيد عن 200 حرف"),
     factoryId: optionalId,
     mixerId: optionalId,
     transportCompanyId: optionalId,
-    receivedDate: dateText,
-    exitDate: dateText,
     notes: notesText(),
+  }).superRefine((values, context) => {
+    if (values.cementType === "Bulk" && !values.cementStationId) {
+      context.addIssue({ code: "custom", path: ["cementStationId"], message: "اختر محطة الأسمنت السائب" });
+    }
   });
 };
 

@@ -24,11 +24,13 @@ const nameTags = [
   lookupChangedTag("factories"),
   lookupChangedTag("mixers"),
   lookupChangedTag("transport-companies"),
+  lookupChangedTag("cement-stations"),
+  { type: "Delegation" as const, id: "LIST" },
 ];
 
 /** خامات المشاريع (`/api/material-deliveries`): list with total quantity, export, totals, CRUD, attachments. */
 export const materialDeliveryApi = api
-  .enhanceEndpoints({ addTagTypes: ["MaterialDelivery", "Project", "Lookup"] })
+  .enhanceEndpoints({ addTagTypes: ["MaterialDelivery", "Project", "Lookup", "Delegation"] })
   .injectEndpoints({
     endpoints: (build) => ({
       listMaterialDeliveries: build.query<MaterialDeliveryPage, MaterialDeliveryListParams>({

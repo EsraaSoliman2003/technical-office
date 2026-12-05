@@ -15,11 +15,6 @@ export function useDeliveryOptionLists(record?: MaterialDeliveryItem, { full = t
   return {
     projects: useOptionList(useProjectOptionsQuery(), record?.projectId, record?.projectName),
     materials: useOptionList(useMaterialOptionsQuery(), record?.materialId, record?.materialName),
-    projectTypes: useOptionList(
-      useLookupOptionsQuery("project-types", skip),
-      record?.projectTypeId,
-      record?.projectTypeName
-    ),
     factories: useOptionList(useLookupOptionsQuery("factories", skip), record?.factoryId, record?.factoryName),
     mixers: useOptionList(useLookupOptionsQuery("mixers", skip), record?.mixerId, record?.mixerName),
     transportCompanies: useOptionList(

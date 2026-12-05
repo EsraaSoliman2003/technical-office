@@ -3,26 +3,39 @@ import type {
   CompanyMaterialExportParams,
   CompanyMaterialItem,
   CompanyMaterialListParams,
+  CompanyMaterialMeta,
   CompanyMaterialPage,
   SaveCompanyMaterialRequest,
 } from "@/types/companyMaterial";
 import { api } from "../api";
 import { cleanParams } from "../queryParams";
 import { companyListTag } from "./companyApi";
-import { lookupChangedTag } from "./lookupApi";
+import { lookupChangedTag, lookupListTag } from "./lookupApi";
 import { projectListTag } from "./projectApi";
 
 const RESOURCE = "company-materials";
 const listTag = { type: "CompanyMaterial" as const, id: "LIST" };
 const itemTag = (id: string) => ({ type: "CompanyMaterial" as const, id });
 /** Rows show project, material and company names: refetch when one of those is renamed. */
-const nameTags = [projectListTag, companyListTag, lookupChangedTag("materials"), { type: "Delegation" as const, id: "LIST" }];
+const nameTags = [
+  projectListTag,
+  companyListTag,
+  lookupChangedTag("materials"),
+  lookupChangedTag("transport-companies"),
+  lookupChangedTag("cement-stations"),
+  { type: "Delegation" as const, id: "LIST" },
+];
 
 /** خامات الشركات (`/api/company-materials`): list with total quantity, export, CRUD, attachments (البوليصة). */
 export const companyMaterialApi = api
   .enhanceEndpoints({ addTagTypes: ["CompanyMaterial", "Project", "Company", "Lookup", "Delegation"] })
   .injectEndpoints({
     endpoints: (build) => ({
+      companyMaterialMeta: build.query<CompanyMaterialMeta, void>({
+        query: () => ({ url: `${RESOURCE}/meta` }),
+        providesTags: [lookupListTag("materials")],
+      }),
+
       listCompanyMaterials: build.query<CompanyMaterialPage, CompanyMaterialListParams>({
         query: (params) => ({ url: RESOURCE, params: cleanParams(params) }),
         providesTags: (result) => [
@@ -67,6 +80,7 @@ export const companyMaterialApi = api
   });
 
 export const {
+  useCompanyMaterialMetaQuery,
   useListCompanyMaterialsQuery,
   useGetCompanyMaterialQuery,
   useCreateCompanyMaterialMutation,

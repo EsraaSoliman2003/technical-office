@@ -119,6 +119,21 @@ src/
 - The delegation list and print view show المنصرف من التصديق and الكمية المتبقية. The API sums active linked withdrawals
   and subtracts that total from the delegated quantity.
 
+## Company materials details
+
+- The company materials form shows shipping companies from شركات النقل and delegation numbers from the selected project.
+- Steel rows use the existing quantity as tonnage, with separate package quantity and diameter fields.
+- Cement rows can be bulk or packaged. Bulk uses the station list maintained under البيانات → الخامات → محطات الأسمنت.
+  Packaged cement shows التعتيق في الموقع. The cement source determines whether the withdrawal counts against a delegation.
+
+## Project material deliveries
+
+- Pick a project and then رقم التفويض in the add/edit form. The selected delegation's details appear in the form and can
+  also be opened by clicking its number in the table.
+- The form uses the same steel diameters and cement stations as خامات الشركات. The main quantity is tonnage for steel or
+  cement, with a separate package quantity for steel.
+- The reduced form preserves old vehicle, authorization, sales and delivery information on save.
+
 ## How to add a new lookup page
 
 Name-only lookups (like الجهات and القطاعات) share one screen (`src/components/lookup/LookupPage.tsx`).

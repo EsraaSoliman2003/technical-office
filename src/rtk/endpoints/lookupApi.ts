@@ -3,7 +3,7 @@ import type { NamedOption } from "@/types/options";
 import type { PagedResult } from "@/types/paged";
 import { api } from "../api";
 
-const listTag = (resource: LookupResource) => ({ type: "Lookup" as const, id: `${resource}:LIST` });
+export const lookupListTag = (resource: LookupResource) => ({ type: "Lookup" as const, id: `${resource}:LIST` });
 const itemTag = (resource: LookupResource, id: string) => ({ type: "Lookup" as const, id: `${resource}:${id}` });
 /**
  * Invalidated when a lookup row is renamed or deleted (not on create), for other features that
@@ -23,7 +23,7 @@ export const lookupApi = api.enhanceEndpoints({ addTagTypes: ["Lookup"] }).injec
         params: { ...params, ...(search ? { search } : {}) },
       }),
       providesTags: (result, _error, { resource }) => [
-        listTag(resource),
+        lookupListTag(resource),
         ...(result?.items ?? []).map((item) => itemTag(resource, item.id)),
       ],
     }),
@@ -35,25 +35,25 @@ export const lookupApi = api.enhanceEndpoints({ addTagTypes: ["Lookup"] }).injec
 
     createLookup: build.mutation<LookupDto, { resource: LookupResource; body: LookupInput }>({
       query: ({ resource, body }) => ({ url: resource, method: "POST", data: body }),
-      invalidatesTags: (_result, error, { resource }) => (error ? [] : [listTag(resource)]),
+      invalidatesTags: (_result, error, { resource }) => (error ? [] : [lookupListTag(resource)]),
     }),
 
     updateLookup: build.mutation<LookupDto, { resource: LookupResource; id: string; body: LookupInput }>({
       query: ({ resource, id, body }) => ({ url: `${resource}/${id}`, method: "PUT", data: body }),
       invalidatesTags: (_result, error, { resource, id }) =>
-        error ? [] : [listTag(resource), itemTag(resource, id), lookupChangedTag(resource)],
+        error ? [] : [lookupListTag(resource), itemTag(resource, id), lookupChangedTag(resource)],
     }),
 
     removeLookup: build.mutation<void, { resource: LookupResource; id: string }>({
       query: ({ resource, id }) => ({ url: `${resource}/${id}`, method: "DELETE" }),
       invalidatesTags: (_result, error, { resource, id }) =>
-        error ? [] : [listTag(resource), itemTag(resource, id), lookupChangedTag(resource)],
+        error ? [] : [lookupListTag(resource), itemTag(resource, id), lookupChangedTag(resource)],
     }),
 
     /** `{ id, name }` of all rows (`/api/{resource}/options`), for dropdowns elsewhere. */
     lookupOptions: build.query<NamedOption[], LookupResource>({
       query: (resource) => ({ url: `${resource}/options` }),
-      providesTags: (_result, _error, resource) => [listTag(resource)],
+      providesTags: (_result, _error, resource) => [lookupListTag(resource)],
     }),
   }),
 });

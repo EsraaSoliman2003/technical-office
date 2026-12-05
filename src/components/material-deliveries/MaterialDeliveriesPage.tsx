@@ -20,6 +20,8 @@ import { useListState, type ListStateOptions } from "@/components/list/useListSt
 import { filterName, useOptionList, waitingForOptions } from "@/components/options/useOptionList";
 import { activeFilters, type PrintColumn } from "@/components/print/PrintView";
 import { usePrintExport } from "@/components/print/usePrintExport";
+import { DelegationDetails } from "@/components/delegations/DelegationDetails";
+import { Button, Modal } from "@/components/ui";
 import { formatQuantity } from "@/lib/numbers";
 import { useLookupOptionsQuery } from "@/rtk/endpoints/lookupApi";
 import {
@@ -119,6 +121,7 @@ function MaterialDeliveriesPageContent() {
   const [removeRecord] = useRemoveMaterialDeliveryMutation();
   const [dialog, setDialog] = useState<DialogState>(null);
   const [viewing, setViewing] = useState<MaterialDeliveryItem | null>(null);
+  const [viewingDelegation, setViewingDelegation] = useState<string | null>(null);
   const { header } = filters;
 
   // Not memoized by hand: the React Compiler does it (the header controls change with the URL).
@@ -129,7 +132,16 @@ function MaterialDeliveriesPageContent() {
       headerControl: header("authorizationNumber"),
       sortKey: "authorizationNumber",
       className: "whitespace-nowrap text-foreground",
-      cell: (item) => <LtrText value={item.authorizationNumber} />,
+      cell: (item) => item.delegationId ? (
+        <button
+          type="button"
+          className="rounded px-1 text-primary-text underline underline-offset-2 hover:no-underline focus-visible:outline focus-visible:outline-2"
+          aria-label={`عرض بيانات التفويض ${item.authorizationNumber ?? ""}`}
+          onClick={() => setViewingDelegation(item.delegationId)}
+        >
+          <LtrText value={item.authorizationNumber} />
+        </button>
+      ) : <LtrText value={item.authorizationNumber} />,
     },
     {
       key: "billOfLadingNumber",
@@ -193,7 +205,7 @@ function MaterialDeliveriesPageContent() {
     },
     {
       key: "attachments",
-      header: "البوليصة",
+      header: "مرفق البوليصة",
       headerControl: header("hasAttachments"),
       className: "py-1.5 whitespace-nowrap text-muted-foreground",
       cell: (item) => (
@@ -276,6 +288,17 @@ function MaterialDeliveriesPageContent() {
       )}
       {viewing && (
         <MaterialDeliveryAttachmentsDialog item={viewing} canWrite={canWrite} onClose={() => setViewing(null)} />
+      )}
+      {viewingDelegation && (
+        <Modal
+          open
+          title="التفويض المرتبط"
+          size="lg"
+          onClose={() => setViewingDelegation(null)}
+          footer={<Button variant="secondary" onClick={() => setViewingDelegation(null)}>إغلاق</Button>}
+        >
+          <DelegationDetails id={viewingDelegation} />
+        </Modal>
       )}
       {printer.view}
     </ListPage>

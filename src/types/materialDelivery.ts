@@ -1,3 +1,4 @@
+import type { CementType } from "./companyMaterial";
 import type { AttachmentDto } from "./attachment";
 import type { AuditFields, ColumnFilterParams, ListParams, PagedResult } from "./paged";
 
@@ -5,6 +6,13 @@ import type { AuditFields, ColumnFilterParams, ListParams, PagedResult } from ".
 export type MaterialDeliveryItem = AuditFields & {
   id: string;
   authorizationNumber: string | null;
+  delegationId: string | null;
+  ironDiameter: number | null;
+  ironPackageQuantity: number | null;
+  cementType: CementType | null;
+  cementStationId: string | null;
+  cementStationName: string | null;
+  isSiteAged: boolean;
   billOfLadingNumber: string | null;
   billDate: string | null;
   projectTypeId: string | null;
@@ -72,11 +80,21 @@ export type SaveMaterialDeliveryRequest = Omit<
   MaterialDeliveryItem,
   | keyof AuditFields
   | "id"
+  | "authorizationNumber"
+  | "projectTypeId"
   | "projectTypeName"
+  | "loadingPermitNumber"
+  | "salesOrderNumber"
+  | "vehicleNumber"
+  | "driverName"
+  | "receivedDate"
+  | "exitDate"
+  | "cementStationName"
+  | "isSiteAged"
   | "projectName"
   | "materialName"
   | "factoryName"
   | "mixerName"
   | "transportCompanyName"
   | "attachmentCount"
->;
+> & { preserveLegacyFields: true };

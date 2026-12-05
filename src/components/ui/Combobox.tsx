@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState, type KeyboardEvent, type Ref } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, X } from "lucide-react";
 import { normalizeArabic } from "@/lib/arabicText";
 import { cn } from "@/lib/cn";
@@ -28,6 +29,8 @@ type ComboboxProps = {
   /** Marks the label with a red star (validation stays in the form). */
   required?: boolean;
   inputRef?: Ref<HTMLInputElement>;
+  /** Places the list outside a dialog’s scrollable body. */
+  portalList?: boolean;
   className?: string;
 };
 
@@ -67,6 +70,7 @@ export function Combobox({
   clearable = false,
   required = false,
   inputRef,
+  portalList = false,
   className,
 }: ComboboxProps) {
   const id = useId();
@@ -78,6 +82,55 @@ export function Combobox({
   /** Text being typed; null = show the selected option's label. */
   const [query, setQuery] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
+  const setAnchor = useCallback((anchor: HTMLDivElement | null) => {
+    anchorRef.current = anchor;
+    if (portalList && anchor) {
+      setPortalHost(anchor.closest<HTMLElement>('[role="dialog"]') ?? document.body);
+    }
+  }, [portalList]);
+
+  useLayoutEffect(() => {
+    if (!portalList || !open || !portalHost) return;
+    const anchor = anchorRef.current;
+    const list = listRef.current;
+    if (!anchor || !list) return;
+
+    const viewport = window.visualViewport;
+    const gap = 4;
+    const viewportPadding = 8;
+    const maxListHeight = 224;
+
+    const positionList = () => {
+      const rect = anchor.getBoundingClientRect();
+      const viewportTop = viewport?.offsetTop ?? 0;
+      const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight);
+      const below = viewportBottom - rect.bottom - gap - viewportPadding;
+      const above = rect.top - viewportTop - gap - viewportPadding;
+      const placeAbove = below < Math.min(list.scrollHeight, maxListHeight) && above > below;
+      Object.assign(list.style, {
+        left: rect.left + "px",
+        width: rect.width + "px",
+        maxHeight: Math.max(0, Math.min(placeAbove ? above : below, maxListHeight)) + "px",
+        top: placeAbove ? "auto" : rect.bottom + gap + "px",
+        bottom: placeAbove ? window.innerHeight - rect.top + gap + "px" : "auto",
+      });
+    };
+
+    positionList();
+    window.addEventListener("resize", positionList);
+    window.addEventListener("scroll", positionList, true);
+    viewport?.addEventListener("resize", positionList);
+    viewport?.addEventListener("scroll", positionList);
+    return () => {
+      window.removeEventListener("resize", positionList);
+      window.removeEventListener("scroll", positionList, true);
+      viewport?.removeEventListener("resize", positionList);
+      viewport?.removeEventListener("scroll", positionList);
+    };
+  }, [portalList, portalHost, open, loading, options.length, query]);
 
   const selected = options.find((option) => option.value === value);
   const filtered = useMemo(() => filterOptions(options, query), [options, query]);
@@ -87,9 +140,18 @@ export function Combobox({
   // Keep the highlighted option visible while moving with the arrow keys.
   useEffect(() => {
     if (open && activeIndex >= 0) {
-      document.getElementById(`${id}-option-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
+      const option = document.getElementById(id + "-option-" + activeIndex);
+      const list = listRef.current;
+      if (portalList && list && option) {
+        const top = option.offsetTop;
+        const bottom = top + option.offsetHeight;
+        if (top < list.scrollTop) list.scrollTop = top;
+        else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+      } else {
+        option?.scrollIntoView({ block: "nearest" });
+      }
     }
-  }, [id, open, activeIndex]);
+  }, [id, open, activeIndex, portalList]);
 
   const openList = () => {
     if (disabled) return;
@@ -162,6 +224,47 @@ export function Combobox({
   const message = error;
   const showClear = clearable && !disabled && value !== "";
 
+  const list = open && (
+    <ul
+      ref={listRef}
+      id={listId}
+      role="listbox"
+      aria-label={label ?? ariaLabel}
+      // preventDefault on mousedown keeps focus in the input (option clicks and the scrollbar).
+      onMouseDown={(event) => event.preventDefault()}
+      className={cn(
+        "z-20 max-h-56 overflow-y-auto rounded-lg border border-border bg-surface py-1 shadow-lg",
+        portalList ? "fixed overscroll-contain" : "absolute inset-x-0 top-full mt-1"
+      )}
+    >
+      {loading ? (
+        <li className="px-3 py-2 text-sm text-muted-foreground">جاري التحميل…</li>
+      ) : filtered.length === 0 ? (
+        <li className="px-3 py-2 text-sm text-muted-foreground">{emptyText}</li>
+      ) : (
+        filtered.map((option, index) => (
+          <li
+            key={option.value}
+            id={optionId(index)}
+            role="option"
+            aria-selected={option.value === value}
+            aria-disabled={option.disabled || undefined}
+            onClick={() => choose(option)}
+            onMouseEnter={() => !option.disabled && setActiveIndex(index)}
+            className={cn(
+              "cursor-pointer px-3 py-2 text-sm",
+              index === activeIndex && "bg-primary-soft text-primary-text",
+              option.value === value && "font-semibold",
+              option.disabled && "cursor-not-allowed opacity-50"
+            )}
+          >
+            {option.label}
+          </li>
+        ))
+      )}
+    </ul>
+  );
+
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {label && (
@@ -174,7 +277,7 @@ export function Combobox({
           )}
         </label>
       )}
-      <div className="relative">
+      <div ref={setAnchor} className="relative">
         <input
           ref={inputRef}
           id={inputId}
@@ -235,42 +338,7 @@ export function Combobox({
           </button>
         )}
 
-        {open && (
-          <ul
-            id={listId}
-            role="listbox"
-            aria-label={label ?? ariaLabel}
-            // preventDefault on mousedown keeps focus in the input (option clicks and the scrollbar).
-            onMouseDown={(event) => event.preventDefault()}
-            className="absolute inset-x-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-border bg-surface py-1 shadow-lg"
-          >
-            {loading ? (
-              <li className="px-3 py-2 text-sm text-muted-foreground">جاري التحميل…</li>
-            ) : filtered.length === 0 ? (
-              <li className="px-3 py-2 text-sm text-muted-foreground">{emptyText}</li>
-            ) : (
-              filtered.map((option, index) => (
-                <li
-                  key={option.value}
-                  id={optionId(index)}
-                  role="option"
-                  aria-selected={option.value === value}
-                  aria-disabled={option.disabled || undefined}
-                  onClick={() => choose(option)}
-                  onMouseEnter={() => !option.disabled && setActiveIndex(index)}
-                  className={cn(
-                    "cursor-pointer px-3 py-2 text-sm",
-                    index === activeIndex && "bg-primary-soft text-primary-text",
-                    option.value === value && "font-semibold",
-                    option.disabled && "cursor-not-allowed opacity-50"
-                  )}
-                >
-                  {option.label}
-                </li>
-              ))
-            )}
-          </ul>
-        )}
+        {list && (portalList ? (portalHost && createPortal(list, portalHost)) : list)}
       </div>
       {message && (
         <p id={messageId} className="text-xs text-danger">
