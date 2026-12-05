@@ -9,7 +9,10 @@ import { toast } from "sonner";
 import { AttachmentUploadField } from "@/components/attachments/AttachmentUploadField";
 import { SavedAttachments } from "@/components/attachments/SavedAttachments";
 import { usePendingFiles, useWindowFileDropGuard } from "@/components/attachments/usePendingFiles";
-import { ComboboxField, DateField, QuantityField } from "@/components/form/fields";
+import { ComboboxField, DateField, DecimalField, QuantityField, SelectField } from "@/components/form/fields";
+import { useMaterialDetailsOptions } from "@/components/form/useMaterialDetailsOptions";
+import { ReadOnlyField } from "@/components/form/FormSection";
+import { useOptionList } from "@/components/options/useOptionList";
 import { applyServerFieldErrors, isInTopDialog, useSaveShortcut } from "@/components/list/formHelpers";
 import { useListFallbackFocus } from "@/components/list/ListPage";
 import { Button, Input, Modal, Textarea } from "@/components/ui";
@@ -25,6 +28,8 @@ import {
   useRemoveMaterialDeliveryAttachmentMutation,
   useUpdateMaterialDeliveryMutation,
 } from "@/rtk/endpoints/materialDeliveryApi";
+import { useDelegationOptionsQuery } from "@/rtk/endpoints/delegationApi";
+import { DelegationDetails } from "@/components/delegations/DelegationDetails";
 import { useAppDispatch } from "@/rtk/hooks";
 import type {
   MaterialDeliveryFilters,
@@ -52,22 +57,19 @@ type MaterialDeliveryFormDialogProps = {
 };
 
 const FORM_FIELDS = [
-  "authorizationNumber",
-  "projectTypeId",
   "projectId",
+  "delegationId",
+  "ironDiameter",
+  "ironPackageQuantity",
+  "cementType",
+  "cementStationId",
   "billOfLadingNumber",
   "billDate",
   "quantity",
   "materialId",
-  "loadingPermitNumber",
-  "salesOrderNumber",
-  "vehicleNumber",
-  "driverName",
   "factoryId",
   "mixerId",
   "transportCompanyId",
-  "receivedDate",
-  "exitDate",
   "notes",
 ] as const;
 
@@ -75,44 +77,40 @@ const orNull = (value: string) => value || null;
 
 function toRequest(values: MaterialDeliverySchemaType): SaveMaterialDeliveryRequest {
   return {
-    authorizationNumber: orNull(values.authorizationNumber),
     billOfLadingNumber: orNull(values.billOfLadingNumber),
     billDate: orNull(values.billDate),
-    projectTypeId: orNull(values.projectTypeId),
+    preserveLegacyFields: true,
+    delegationId: orNull(values.delegationId),
+    ironDiameter: values.ironDiameter ? Number(values.ironDiameter) : null,
+    ironPackageQuantity: parseDecimal(values.ironPackageQuantity),
+    cementType: values.cementType || null,
+    cementStationId: orNull(values.cementStationId),
     projectId: values.projectId,
     materialId: values.materialId,
     quantity: parseDecimal(values.quantity) ?? 0,
-    loadingPermitNumber: orNull(values.loadingPermitNumber),
-    salesOrderNumber: orNull(values.salesOrderNumber),
-    vehicleNumber: orNull(values.vehicleNumber),
-    driverName: orNull(values.driverName),
     factoryId: orNull(values.factoryId),
     mixerId: orNull(values.mixerId),
     transportCompanyId: orNull(values.transportCompanyId),
-    receivedDate: orNull(values.receivedDate),
-    exitDate: orNull(values.exitDate),
     notes: orNull(values.notes),
   };
 }
 
 function savedRequestOf(item: MaterialDeliveryItem): SaveMaterialDeliveryRequest {
   return {
-    authorizationNumber: item.authorizationNumber,
     billOfLadingNumber: item.billOfLadingNumber,
     billDate: item.billDate,
-    projectTypeId: item.projectTypeId,
+    preserveLegacyFields: true,
+    delegationId: item.delegationId ?? null,
+    ironDiameter: item.ironDiameter ?? null,
+    ironPackageQuantity: item.ironPackageQuantity ?? null,
+    cementType: item.cementType ?? null,
+    cementStationId: item.cementStationId ?? null,
     projectId: item.projectId,
     materialId: item.materialId,
     quantity: item.quantity,
-    loadingPermitNumber: item.loadingPermitNumber,
-    salesOrderNumber: item.salesOrderNumber,
-    vehicleNumber: item.vehicleNumber,
-    driverName: item.driverName,
     factoryId: item.factoryId,
     mixerId: item.mixerId,
     transportCompanyId: item.transportCompanyId,
-    receivedDate: item.receivedDate,
-    exitDate: item.exitDate,
     notes: item.notes,
   };
 }
@@ -122,22 +120,19 @@ function defaultValuesOf(
   prefill: MaterialDeliveryFormDialogProps["prefill"]
 ): MaterialDeliveryFormValues {
   return {
-    authorizationNumber: item?.authorizationNumber ?? "",
-    projectTypeId: item?.projectTypeId ?? "",
     projectId: item?.projectId ?? prefill?.projectId ?? "",
     billOfLadingNumber: item?.billOfLadingNumber ?? "",
     billDate: item?.billDate ?? "",
+    delegationId: item?.delegationId ?? "",
+    ironDiameter: item?.ironDiameter?.toString() ?? "",
+    ironPackageQuantity: item?.ironPackageQuantity != null ? formatQuantity(item.ironPackageQuantity) : "",
+    cementType: item?.cementType ?? "",
+    cementStationId: item?.cementStationId ?? "",
     quantity: item ? formatQuantity(item.quantity) : "",
     materialId: item?.materialId ?? prefill?.materialId ?? "",
-    loadingPermitNumber: item?.loadingPermitNumber ?? "",
-    salesOrderNumber: item?.salesOrderNumber ?? "",
-    vehicleNumber: item?.vehicleNumber ?? "",
-    driverName: item?.driverName ?? "",
     factoryId: item?.factoryId ?? "",
     mixerId: item?.mixerId ?? "",
     transportCompanyId: item?.transportCompanyId ?? "",
-    receivedDate: item?.receivedDate ?? "",
-    exitDate: item?.exitDate ?? "",
     notes: item?.notes ?? "",
   };
 }
@@ -181,10 +176,18 @@ export default function MaterialDeliveryFormDialog({
     defaultValues: defaultValuesOf(item, prefill),
   });
   const { errors } = form.formState;
-  const [projectId, materialId, quantity, notes] = useWatch({
+  const [projectId, materialId, quantity, notes, delegationId, cementType] = useWatch({
     control: form.control,
-    name: ["projectId", "materialId", "quantity", "notes"],
+    name: ["projectId", "materialId", "quantity", "notes", "delegationId", "cementType"],
   });
+
+  const linked = item?.projectId === projectId ? item : undefined;
+  const delegations = useOptionList(
+    useDelegationOptionsQuery(projectId || skipToken),
+    linked?.delegationId,
+    linked?.authorizationNumber
+  );
+  const { kind, kindOf, ironDiameters, cementTypes, cementStations } = useMaterialDetailsOptions(materialId, cementType, item);
 
   const [saving, setSaving] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -269,22 +272,17 @@ export default function MaterialDeliveryFormDialog({
   const isEdit = recordId !== null;
   const common = { control: form.control, disabled: saving };
 
-  /** A number/code field: left-to-right (Arabic-Indic digits are converted on save). */
-  const codeInput = (
-    name: "authorizationNumber" | "billOfLadingNumber" | "loadingPermitNumber" | "salesOrderNumber" | "vehicleNumber",
-    label: string,
-    autoFocus = false
-  ) => (
-    <Input
-      label={label}
-      dir="ltr"
-      autoComplete="off"
-      data-autofocus={autoFocus || undefined}
-      readOnly={saving}
-      error={errors[name]?.message}
-      {...form.register(name)}
-    />
-  );
+  const chooseMaterial = (id: string) => {
+    const nextKind = kindOf(id);
+    if (nextKind !== "Iron") {
+      form.setValue("ironDiameter", "");
+      form.setValue("ironPackageQuantity", "");
+    }
+    if (nextKind !== "Cement") {
+      form.setValue("cementType", "");
+      form.setValue("cementStationId", "");
+    }
+  };
 
   return (
     <Modal
@@ -333,14 +331,6 @@ export default function MaterialDeliveryFormDialog({
         {/* Two columns on desktop (the first is on the right in RTL), one on mobile. */}
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-2">
           <div className="flex flex-col gap-4">
-            {codeInput("authorizationNumber", "رقم التفويض", true)}
-            <ComboboxField
-              {...common}
-              name="projectTypeId"
-              label="نوع المشروع"
-              list={lists.projectTypes}
-              error={errors.projectTypeId?.message}
-            />
             <ComboboxField
               {...common}
               name="projectId"
@@ -348,10 +338,32 @@ export default function MaterialDeliveryFormDialog({
               list={lists.projects}
               required
               error={errors.projectId?.message}
+              onValueChange={(value) => {
+                if (value !== projectId) form.setValue("delegationId", "");
+              }}
             />
-            {codeInput("billOfLadingNumber", "رقم البوليصة")}
+            <ComboboxField
+              {...common}
+              name="delegationId"
+              label="رقم التفويض"
+              list={delegations}
+              disabled={saving || !projectId}
+              error={errors.delegationId?.message}
+            />
+            {linked?.authorizationNumber && !linked.delegationId && !delegationId && (
+              <ReadOnlyField label="رقم التفويض المسجل سابقًا">
+                <span dir="ltr">{linked.authorizationNumber}</span>
+              </ReadOnlyField>
+            )}
+            <Input
+              label="رقم البوليصة"
+              dir="ltr"
+              autoComplete="off"
+              readOnly={saving}
+              error={errors.billOfLadingNumber?.message}
+              {...form.register("billOfLadingNumber")}
+            />
             <DateField {...common} name="billDate" label="تاريخ البوليصة" error={errors.billDate?.message} />
-            <QuantityField {...common} name="quantity" label="الكمية" error={errors.quantity?.message} />
             <ComboboxField
               {...common}
               name="materialId"
@@ -359,17 +371,33 @@ export default function MaterialDeliveryFormDialog({
               list={lists.materials}
               required
               error={errors.materialId?.message}
+              onValueChange={chooseMaterial}
             />
-            {codeInput("loadingPermitNumber", "اذن التحميل")}
-            {codeInput("salesOrderNumber", "رقم امر البيع")}
-            {codeInput("vehicleNumber", "رقم السيارة")}
-            <Input
-              label="اسم السائق"
-              autoComplete="off"
-              readOnly={saving}
-              error={errors.driverName?.message}
-              {...form.register("driverName")}
-            />
+            {kind === "Iron" && (
+              <>
+                <SelectField {...common} name="ironDiameter" label="قطر الحديد (مم)" list={ironDiameters} error={errors.ironDiameter?.message} />
+                <DecimalField {...common} name="ironPackageQuantity" label="الكمية بالطرد" decimals={3} error={errors.ironPackageQuantity?.message} />
+              </>
+            )}
+            {kind === "Cement" && (
+              <>
+                <SelectField
+                  {...common}
+                  name="cementType"
+                  label="نوع الأسمنت"
+                  list={cementTypes}
+                  error={errors.cementType?.message}
+                  onValueChange={(value) => {
+                    if (value !== "Bulk") form.setValue("cementStationId", "");
+                  }}
+                />
+                {cementType === "Bulk" && (
+                  <ComboboxField {...common} name="cementStationId" label="اسم المحطة" list={cementStations} required error={errors.cementStationId?.message} />
+                )}
+                {cementType === "Packaged" && <ReadOnlyField label="التعتيق">في الموقع</ReadOnlyField>}
+              </>
+            )}
+            <QuantityField {...common} name="quantity" label={kind ? "الكمية بالطن" : "الكمية"} error={errors.quantity?.message} />
             <ComboboxField
               {...common}
               name="factoryId"
@@ -394,8 +422,6 @@ export default function MaterialDeliveryFormDialog({
               list={lists.transportCompanies}
               error={errors.transportCompanyId?.message}
             />
-            <DateField {...common} name="receivedDate" label="تاريخ الاستلام" error={errors.receivedDate?.message} />
-            <DateField {...common} name="exitDate" label="تاريخ الخروج" error={errors.exitDate?.message} />
             <Textarea
               label="ملاحظات"
               rows={4}
@@ -425,6 +451,7 @@ export default function MaterialDeliveryFormDialog({
             </div>
           </div>
         </div>
+        {delegationId && <DelegationDetails id={delegationId} />}
       </form>
     </Modal>
   );

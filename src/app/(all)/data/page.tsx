@@ -9,6 +9,7 @@ import {
   PackageCheck,
   PackageOpen,
   Truck,
+  Warehouse,
   type LucideIcon,
 } from "lucide-react";
 import ModuleCard from "@/components/ModuleCard";
@@ -61,6 +62,7 @@ const sections: DataSection[] = [
       { title: "خامات الشركات", icon: PackageCheck, href: "/data/company-materials/" },
       { title: "خامات المشاريع", icon: PackageOpen, href: "/data/project-materials/" },
       { lookup: "factories", icon: Factory },
+      { lookup: "cement-stations", icon: Warehouse },
       { lookup: "mixers", icon: FlaskConical },
       { lookup: "transport-companies", icon: Truck },
     ],

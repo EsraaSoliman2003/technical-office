@@ -5,14 +5,12 @@ import { skipToken } from "@reduxjs/toolkit/query";
 import {
   columnFilterOptions,
   columnFilters,
-  singleChoiceOf,
   type ColumnFilterSpec,
 } from "@/components/list/columnFilters";
 import { auditColumns } from "@/components/list/columns";
 import { useCanWrite } from "@/components/list/formHelpers";
 import ListPage, { ListSuspense } from "@/components/list/ListPage";
 import type { ListColumn } from "@/components/list/ListTable";
-import { OptionFilter } from "@/components/list/OptionFilter";
 import { useListState, type ListStateOptions } from "@/components/list/useListState";
 import { useOptionList, waitingForOptions } from "@/components/options/useOptionList";
 import { useMaterialOptionsQuery } from "@/rtk/endpoints/projectApi";
@@ -96,16 +94,6 @@ function TransportCompaniesPageContent() {
       onAdd={() => setDialog({ mode: "create" })}
       onEdit={(item) => setDialog({ mode: "edit", item })}
       onDelete={(item) => removeRecord(item.id)}
-      toolbar={
-        // The same URL key as the column header (one choice here; several there).
-        <OptionFilter
-          label="نوع الخامة"
-          allLabel="كل الخامات"
-          list={materials}
-          value={singleChoiceOf(list, "materialId")}
-          onChange={(value) => list.setFilter("materialId", value)}
-        />
-      }
       countLabel="عدد شركات النقل"
     >
       {dialog && (

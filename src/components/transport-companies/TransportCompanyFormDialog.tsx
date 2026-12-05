@@ -134,6 +134,7 @@ export default function TransportCompanyFormDialog({
           name="materialId"
           label="نوع الخامة"
           list={materials}
+          portalList
           disabled={saving}
           error={errors.materialId?.message}
         />

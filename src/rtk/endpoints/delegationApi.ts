@@ -34,6 +34,11 @@ export const delegationApi = api
         providesTags: (result) => [listTag, ...nameTags, ...(result?.items ?? []).map((item) => itemTag(item.id))],
       }),
 
+      getDelegation: build.query<DelegationItem, string>({
+        query: (id) => ({ url: `${RESOURCE}/${id}` }),
+        providesTags: (_result, _error, id) => [itemTag(id), ...nameTags],
+      }),
+
       /** All rows for the current filters and sort (max 5000, else 400). Fetch it unsubscribed. */
       exportDelegations: build.query<DelegationItem[], DelegationExportParams>({
         query: (params) => ({ url: `${RESOURCE}/export`, params: cleanParams(params) }),
@@ -71,6 +76,7 @@ export const delegationApi = api
 
 export const {
   useListDelegationsQuery,
+  useGetDelegationQuery,
   useDelegationMetaQuery,
   useDelegationOptionsQuery,
   useCreateDelegationMutation,

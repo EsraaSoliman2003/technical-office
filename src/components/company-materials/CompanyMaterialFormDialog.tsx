@@ -11,7 +11,9 @@ import { SavedAttachments } from "@/components/attachments/SavedAttachments";
 import { usePendingFiles, useWindowFileDropGuard } from "@/components/attachments/usePendingFiles";
 import { applyServerFieldErrors, isInTopDialog, useSaveShortcut } from "@/components/list/formHelpers";
 import { useListFallbackFocus } from "@/components/list/ListPage";
-import { ComboboxField, QuantityField } from "@/components/form/fields";
+import { ComboboxField, DecimalField, QuantityField, SelectField } from "@/components/form/fields";
+import { useMaterialDetailsOptions } from "@/components/form/useMaterialDetailsOptions";
+import { ReadOnlyField } from "@/components/form/FormSection";
 import { Button, Input, Modal, Textarea } from "@/components/ui";
 import { uploadAttachments } from "@/lib/attachmentTransfer";
 import { formatQuantity, parseDecimal } from "@/lib/numbers";
@@ -25,6 +27,7 @@ import {
   useRemoveCompanyMaterialAttachmentMutation,
   useUpdateCompanyMaterialMutation,
 } from "@/rtk/endpoints/companyMaterialApi";
+import { useLookupOptionsQuery } from "@/rtk/endpoints/lookupApi";
 import { useDelegationOptionsQuery } from "@/rtk/endpoints/delegationApi";
 import { useAppDispatch } from "@/rtk/hooks";
 import type {
@@ -55,6 +58,12 @@ type CompanyMaterialFormDialogProps = {
 const FORM_FIELDS = [
   "loadingPermitNumber",
   "delegationId",
+  "shippingCompanyId",
+  "ironDiameter",
+  "ironPackageQuantity",
+  "cementType",
+  "cementStationId",
+  "cementSource",
   "projectId",
   "materialId",
   "companyId",
@@ -67,6 +76,12 @@ function toRequest(values: CompanyMaterialSchemaType): SaveCompanyMaterialReques
   return {
     loadingPermitNumber: values.loadingPermitNumber || null,
     delegationId: values.delegationId || null,
+    shippingCompanyId: values.shippingCompanyId || null,
+    ironDiameter: values.ironDiameter ? Number(values.ironDiameter) : null,
+    ironPackageQuantity: parseDecimal(values.ironPackageQuantity),
+    cementType: values.cementType || null,
+    cementStationId: values.cementStationId || null,
+    cementSource: values.cementSource || null,
     projectId: values.projectId,
     materialId: values.materialId,
     companyId: values.companyId,
@@ -80,6 +95,12 @@ function savedRequestOf(item: CompanyMaterialItem): SaveCompanyMaterialRequest {
   return {
     loadingPermitNumber: item.loadingPermitNumber,
     delegationId: item.delegationId ?? null,
+    shippingCompanyId: item.shippingCompanyId ?? null,
+    ironDiameter: item.ironDiameter ?? null,
+    ironPackageQuantity: item.ironPackageQuantity ?? null,
+    cementType: item.cementType ?? null,
+    cementStationId: item.cementStationId ?? null,
+    cementSource: item.cementSource ?? null,
     projectId: item.projectId,
     materialId: item.materialId,
     companyId: item.companyId,
@@ -128,6 +149,12 @@ export default function CompanyMaterialFormDialog({
     defaultValues: {
       loadingPermitNumber: item?.loadingPermitNumber ?? "",
       delegationId: item?.delegationId ?? "",
+      shippingCompanyId: item?.shippingCompanyId ?? "",
+      ironDiameter: item?.ironDiameter?.toString() ?? "",
+      ironPackageQuantity: item?.ironPackageQuantity != null ? formatQuantity(item.ironPackageQuantity) : "",
+      cementType: item?.cementType ?? "",
+      cementStationId: item?.cementStationId ?? "",
+      cementSource: item?.cementSource ?? "",
       projectId: item?.projectId ?? prefill?.projectId ?? "",
       materialId: item?.materialId ?? prefill?.materialId ?? "",
       companyId: item?.companyId ?? prefill?.companyId ?? "",
@@ -137,7 +164,13 @@ export default function CompanyMaterialFormDialog({
     },
   });
   const { errors } = form.formState;
-  const [notes, projectId] = useWatch({ control: form.control, name: ["notes", "projectId"] });
+  const [notes, projectId, materialId, cementType, cementSource] = useWatch({
+    control: form.control,
+    name: ["notes", "projectId", "materialId", "cementType", "cementSource"],
+  });
+  const { kindOf, kind, ironDiameters, cementTypes, cementStations, cementSources } =
+    useMaterialDetailsOptions(materialId, cementType, item);
+  const shippingCompanies = useOptionList(useLookupOptionsQuery("transport-companies"), item?.shippingCompanyId, item?.shippingCompanyName);
   const ownDelegation = item?.projectId === projectId ? item : undefined;
   const delegations = useOptionList(
     useDelegationOptionsQuery(projectId || skipToken),
@@ -227,7 +260,23 @@ export default function CompanyMaterialFormDialog({
 
   const isEdit = recordId !== null;
 
-  /** A required dropdown (المشروع / الخامة / الشركة): chosen from existing records, never typed. */
+  const common = { control: form.control, disabled: saving };
+  const chooseProject = (value: string) => {
+    if (value !== projectId) form.setValue("delegationId", "");
+  };
+  const chooseMaterial = (value: string) => {
+    const nextKind = kindOf(value);
+    if (nextKind !== "Iron") {
+      form.setValue("ironDiameter", "");
+      form.setValue("ironPackageQuantity", "");
+    }
+    if (nextKind !== "Cement") {
+      form.setValue("cementType", "");
+      form.setValue("cementStationId", "");
+      form.setValue("cementSource", "");
+    }
+  };
+
   const select = (name: "projectId" | "materialId" | "companyId", label: string, list: OptionList) => (
     <ComboboxField
       control={form.control}
@@ -237,9 +286,7 @@ export default function CompanyMaterialFormDialog({
       required
       disabled={saving}
       error={errors[name]?.message}
-      onValueChange={name === "projectId" ? (value) => {
-        if (value !== projectId) form.setValue("delegationId", "");
-      } : undefined}
+      onValueChange={name === "projectId" ? chooseProject : name === "materialId" ? chooseMaterial : undefined}
     />
   );
 
@@ -296,21 +343,73 @@ export default function CompanyMaterialFormDialog({
             {...form.register("loadingPermitNumber")}
           />
           {select("projectId", "اسم المشروع", lists.projects)}
-          <ComboboxField
-            control={form.control}
-            name="delegationId"
-            label="رقم التفويض"
-            list={delegations}
-            disabled={saving || !projectId}
-            error={errors.delegationId?.message}
-          />
           {select("materialId", "الخامة", lists.materials)}
           {select("companyId", "الشركة المنفذة", lists.companies)}
+          <ComboboxField
+            {...common}
+            name="shippingCompanyId"
+            label="شركة الشحن"
+            list={shippingCompanies}
+            error={errors.shippingCompanyId?.message}
+          />
+          {kind === "Cement" && (
+            <SelectField
+              {...common}
+              name="cementSource"
+              label="مصدر صرف الأسمنت"
+              list={cementSources}
+              error={errors.cementSource?.message}
+              onValueChange={(value) => {
+                if (value === "SupplyOrder") form.setValue("delegationId", "");
+              }}
+            />
+          )}
+          {cementSource !== "SupplyOrder" && (
+            <ComboboxField
+              {...common}
+              name="delegationId"
+              label="رقم التفويض"
+              list={delegations}
+              required={cementSource === "Delegation"}
+              disabled={saving || !projectId}
+              error={errors.delegationId?.message}
+            />
+          )}
+          {kind === "Iron" && (
+            <>
+              <SelectField {...common} name="ironDiameter" label="قطر الحديد (مم)" list={ironDiameters} error={errors.ironDiameter?.message} />
+              <DecimalField {...common} name="ironPackageQuantity" label="الكمية بالطرد" decimals={3} error={errors.ironPackageQuantity?.message} />
+            </>
+          )}
+          {kind === "Cement" && (
+            <>
+              <SelectField
+                {...common}
+                name="cementType"
+                label="نوع الأسمنت"
+                list={cementTypes}
+                error={errors.cementType?.message}
+                onValueChange={(value) => {
+                  if (value !== "Bulk") form.setValue("cementStationId", "");
+                }}
+              />
+              {cementType === "Bulk" && (
+                <ComboboxField
+                  {...common}
+                  name="cementStationId"
+                  label="اسم المحطة"
+                  list={cementStations}
+                  required
+                  error={errors.cementStationId?.message}
+                />
+              )}
+              {cementType === "Packaged" && <ReadOnlyField label="التعتيق">في الموقع</ReadOnlyField>}
+            </>
+          )}
           <QuantityField
-            control={form.control}
+            {...common}
             name="quantity"
-            label="الكمية"
-            disabled={saving}
+            label={kind === "Iron" ? "الكمية بالطن" : "الكمية"}
             error={errors.quantity?.message}
           />
           <Input

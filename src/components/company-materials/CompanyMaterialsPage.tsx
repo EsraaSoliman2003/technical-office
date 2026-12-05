@@ -52,6 +52,7 @@ const PRINT_COLUMNS: PrintColumn<CompanyMaterialItem>[] = [
     cell: (row) => <LtrText value={row.loadingPermitNumber} />,
   },
   { header: "رقم التفويض", cell: (row) => <LtrText value={row.delegationNumber} /> },
+  { header: "شركة الشحن", cell: (row) => row.shippingCompanyName || "—" },
   { header: "اسم المشروع", cell: (row) => row.projectName },
   { header: "الخامة", cell: (row) => row.materialName },
   { header: "الشركة المنفذة", cell: (row) => row.companyName },
@@ -128,6 +129,12 @@ function CompanyMaterialsPageContent() {
       header: "رقم التفويض",
       className: "whitespace-nowrap",
       cell: (item) => <LtrText value={item.delegationNumber} />,
+    },
+    {
+      key: "shippingCompanyName",
+      header: "شركة الشحن",
+      className: "min-w-36",
+      cell: (item) => item.shippingCompanyName || "—",
     },
     {
       key: "projectName",
