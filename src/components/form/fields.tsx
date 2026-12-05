@@ -30,9 +30,13 @@ export function ComboboxField<TValues extends FieldValues, TOut extends FieldVal
   disabled,
   error,
   onValueChange,
+  placeholder = "اكتب للبحث أو اختر من القائمة",
+  emptyText,
 }: FieldProps<TValues, TOut> & {
   list: OptionList;
   required?: boolean;
+  placeholder?: string;
+  emptyText?: string;
   /** Called after the user picks (or clears) a value, e.g. to clear a field that depends on it. */
   onValueChange?: (value: string) => void;
 }) {
@@ -56,7 +60,8 @@ export function ComboboxField<TValues extends FieldValues, TOut extends FieldVal
           loading={list.loading}
           error={error ?? (list.loadError ? "تعذر تحميل القائمة" : undefined)}
           disabled={disabled}
-          placeholder="اكتب للبحث أو اختر من القائمة"
+          placeholder={placeholder}
+          emptyText={emptyText}
         />
       )}
     />
