@@ -187,7 +187,10 @@ export default function DelegationFormDialog({
           error={errors.projectId?.message}
           onValueChange={(value) => {
             // أمر التوريد belongs to a project: choose it again for the new one.
-            if (value !== projectId) form.setValue("contractId", "");
+            if (value !== projectId) {
+              form.setValue("contractId", "", { shouldDirty: true });
+              form.clearErrors("contractId");
+            }
           }}
         />
         <Input
@@ -203,6 +206,8 @@ export default function DelegationFormDialog({
           name="contractId"
           label="رقم أمر التوريد"
           list={lists.contracts}
+          placeholder={projectId ? "ابحث برقم أمر التوريد أو اسم العقد" : "اختر المشروع أولًا"}
+          emptyText={lists.contracts.options.length ? undefined : "لا توجد أوامر توريد لهذا المشروع"}
           required
           error={errors.contractId?.message}
         />

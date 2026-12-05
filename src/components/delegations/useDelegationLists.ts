@@ -22,13 +22,15 @@ export function useDelegationMetaLists() {
  * companies and the statuses. `record`: the delegation being edited, so its own names show before the lists load.
  */
 export function useDelegationLists(record: DelegationItem | undefined, projectId: string) {
-  const contracts = useContractOptionsQuery(projectId ? { projectId } : skipToken);
+  const contracts = useContractOptionsQuery(projectId ? { projectId } : skipToken, {
+    refetchOnMountOrArgChange: true,
+  });
   // The edited record's contract belongs to its project only.
   const ownContract = record && record.projectId === projectId;
   return {
     projects: useOptionList(useProjectOptionsQuery(), record?.projectId, record?.projectName),
     contracts: useOptionList(
-      contracts,
+      { ...contracts, isLoading: contracts.isFetching },
       ownContract ? record.contractId : undefined,
       ownContract ? contractLabel(record) : undefined
     ),
