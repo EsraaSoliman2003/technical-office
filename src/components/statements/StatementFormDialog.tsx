@@ -75,6 +75,8 @@ const FORM_FIELDS = [
   ...STATEMENT_TEXT_FIELDS,
 ] as const;
 
+const FORM_DATE_FIELDS = STATEMENT_DATE_FIELDS.filter((field) => field !== "completionReturnDate");
+
 const orNull = (value: string) => value || null;
 
 /** A typed amount as a number (null when empty or invalid). */
@@ -442,7 +444,7 @@ export default function StatementFormDialog({
 
         <FormSection title="مسار المستخلص">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {STATEMENT_DATE_FIELDS.map((field) => (
+            {FORM_DATE_FIELDS.map((field) => (
               <DateField
                 key={field}
                 {...common}

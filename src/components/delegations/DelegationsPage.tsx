@@ -122,7 +122,7 @@ function DelegationsPageContent() {
     },
     {
       key: "projectItem",
-      header: "الجزء أو البند",
+      header: "المنطقة أو القطاع",
       className: "min-w-36",
       cell: (item) => item.projectItem || "—",
     },
@@ -216,7 +216,7 @@ function DelegationsPageContent() {
   const printColumns: PrintColumn<DelegationItem>[] = [
     { header: "كود المشروع", cell: (row) => <LtrText value={row.projectCode} /> },
     { header: "اسم المشروع", cell: (row) => row.projectName },
-    { header: "الجزء أو البند", cell: (row) => row.projectItem || "—", multiline: true },
+    { header: "المنطقة أو القطاع", cell: (row) => row.projectItem || "—", multiline: true },
     { header: "رقم أمر التوريد", cell: (row) => <LtrText value={row.contractNumber} /> },
     { header: "رقم التفويض", cell: (row) => <LtrText value={row.delegationNumber} /> },
     { header: "تاريخ التفويض", cell: (row) => <DateOnlyText value={row.delegationDate} /> },

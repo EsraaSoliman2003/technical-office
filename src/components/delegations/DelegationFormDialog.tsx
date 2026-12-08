@@ -194,7 +194,7 @@ export default function DelegationFormDialog({
           }}
         />
         <Input
-          label="الجزء أو البند"
+          label="المنطقة أو القطاع"
           autoComplete="off"
           readOnly={saving}
           error={errors.projectItem?.message}

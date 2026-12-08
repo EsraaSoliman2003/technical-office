@@ -320,10 +320,13 @@ function ContractsPageContent() {
   const counts = useMemo(() => {
     if (!statusCounts) return undefined;
     const byStatus = new Map(statusCounts.statuses.map((entry) => [entry.status, entry.count]));
-    return { all: statusCounts.all, of: (status: string) => byStatus.get(status) ?? 0 };
+    return { of: (status: string) => byStatus.get(status) ?? 0 };
   }, [statusCounts]);
+  const visibleStatusTotal = counts
+    ? statuses.options.reduce((total, option) => total + counts.of(option.value), 0)
+    : undefined;
   const counterItems = [
-    { value: null, label: "الكل", count: counts?.all },
+    { value: null, label: "الكل", count: visibleStatusTotal },
     ...statuses.options.map((option) => ({
       value: option.value,
       label: option.label,
@@ -338,11 +341,19 @@ function ContractsPageContent() {
     const byStatus = new Map(advanceCounts.statuses.map((entry) => [entry.status, entry.count]));
     return (status: string) => byStatus.get(status) ?? 0;
   }, [advanceCounts]);
+  const visibleAdvanceStatuses = advanceStatuses.options.filter((option) =>
+    ADVANCE_COUNTER_STATUSES.includes(option.value)
+  );
+  const visibleAdvanceTotal = advanceCountOf
+    ? visibleAdvanceStatuses.reduce((total, option) => total + advanceCountOf(option.value), 0)
+    : undefined;
   const advanceItems = [
-    { value: null, label: "الكل" },
-    ...advanceStatuses.options
-      .filter((option) => ADVANCE_COUNTER_STATUSES.includes(option.value))
-      .map((option) => ({ value: option.value, label: option.label, count: advanceCountOf?.(option.value) })),
+    { value: null, label: "الكل", count: visibleAdvanceTotal },
+    ...visibleAdvanceStatuses.map((option) => ({
+      value: option.value,
+      label: option.label,
+      count: advanceCountOf?.(option.value),
+    })),
   ];
   const advanceChoice = singleChoiceOf(list, "advanceStatus");
   const chooseAdvance = (value: string | null) =>
@@ -356,11 +367,17 @@ function ContractsPageContent() {
     const byStatus = new Map(statementCounts.statuses.map((entry) => [entry.status, entry.count]));
     return (status: string) => byStatus.get(status) ?? 0;
   }, [statementCounts]);
+  const visibleStatementStatuses = statementStatuses.options.filter(isStatementCounterStatus);
+  const visibleStatementTotal = statementCountOf
+    ? visibleStatementStatuses.reduce((total, option) => total + statementCountOf(option.value), 0)
+    : undefined;
   const statementItems = [
-    { value: null, label: "الكل" },
-    ...statementStatuses.options
-      .filter(isStatementCounterStatus)
-      .map((option) => ({ value: option.value, label: option.label, count: statementCountOf?.(option.value) })),
+    { value: null, label: "الكل", count: visibleStatementTotal },
+    ...visibleStatementStatuses.map((option) => ({
+      value: option.value,
+      label: option.label,
+      count: statementCountOf?.(option.value),
+    })),
   ];
   const chooseStatementStatus = (value: string | null) =>
     list.setFilter("statementStatus", value === counterFilters.statementStatus ? null : value);

@@ -22,6 +22,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   "materials-hub": "الخامات",
   // UI drafts (not connected to the backend yet)
   "contract-report": "تقرير العقود",
+  "projects-reports": "تقارير المشاريع",
   quotations: "المقايسات",
 };
 

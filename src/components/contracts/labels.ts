@@ -20,7 +20,7 @@ export const CONTRACT_ATTACHMENT_LABELS: Record<ContractAttachmentCategory, stri
 export const CONTRACT_DATE_LABELS: Record<ContractDateField, string> = {
   boqSubmissionDate: "تاريخ التسليم",
   authoritySubmissionDate: "تاريخ تسليم الهيئة",
-  authorityReturnForCompletionDate: "تاريخ الرجوع من الهيئة (استيفاء)",
+  authorityReturnForCompletionDate: "تاريخ الرجوع من الهيئة",
 };
 
 export const CONTRACT_VALUE_LABELS: Record<ContractValueField, string> = {

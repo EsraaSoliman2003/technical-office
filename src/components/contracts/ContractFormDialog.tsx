@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type RefObject } from "react";
+import { useId, useMemo, useRef, useState, type RefObject } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { skipToken } from "@reduxjs/toolkit/query";
@@ -168,6 +168,17 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
   const dispatch = useAppDispatch();
   const listFallbackFocusRef = useListFallbackFocus();
   const lists = useContractLists(contract);
+  const stageList = useMemo(() => {
+    const options = [...lists.stages.options];
+    const siteIndex = options.findIndex((option) => option.label === "موقع");
+    const battalionIndex = options.findIndex((option) => option.label === "كتيبة");
+    if (siteIndex < 0 || battalionIndex < 0 || siteIndex < battalionIndex) return lists.stages;
+
+    const [site] = options.splice(siteIndex, 1);
+    if (!site) return lists.stages;
+    options.splice(battalionIndex, 0, site);
+    return { ...lists.stages, options };
+  }, [lists.stages]);
   useWindowFileDropGuard();
 
   // The contract being edited; set after a create (ref: read synchronously by onSubmit).
@@ -385,7 +396,7 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
                 {...common}
                 name="stage"
                 label="مرحلة العقد"
-                list={lists.stages}
+                list={stageList}
                 required
                 emptyLabel="اختر مرحلة العقد"
                 error={errors.stage?.message}
@@ -430,8 +441,18 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div className="lg:col-span-2">
               <Section title="القيم">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {CONTRACT_VALUE_FIELDS.map((field) => (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  {(["authorityValue", "managementValue", "battalionValue"] as const).map((field) => (
+                    <DecimalField
+                      key={field}
+                      {...common}
+                      name={field}
+                      label={CONTRACT_VALUE_LABELS[field]}
+                      decimals={2}
+                      error={errors[field]?.message}
+                    />
+                  ))}
+                  {(["ironRate", "cementRate"] as const).map((field) => (
                     <DecimalField
                       key={field}
                       {...common}
@@ -454,7 +475,7 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
             </div>
 
             <Section title="السلفة">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <DecimalField
                   {...common}
                   name="advanceValue"

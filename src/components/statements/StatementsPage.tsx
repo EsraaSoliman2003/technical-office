@@ -10,7 +10,6 @@ import {
   NotesCell,
   PercentText,
 } from "@/components/list/cells";
-import { columnFilterOptions, columnFilters, type ColumnFilterSpec } from "@/components/list/columnFilters";
 import { auditColumns } from "@/components/list/columns";
 import { useCanWrite } from "@/components/list/formHelpers";
 import ListPage, { ListSuspense } from "@/components/list/ListPage";
@@ -27,23 +26,12 @@ import { formatAmount, formatDateOnly } from "@/lib/numbers";
 import { statementApi, useListStatementsQuery, useRemoveStatementMutation } from "@/rtk/endpoints/statementApi";
 import { useAppDispatch } from "@/rtk/hooks";
 import type { StatementFilters, StatementItem, StatementSortBy } from "@/types/statement";
-import { STATEMENT_DATE_LABELS, statementLabel } from "./labels";
+import { statementLabel } from "./labels";
 import StatementAttachmentsDialog from "./StatementAttachmentsDialog";
 import StatementFormDialog from "./StatementFormDialog";
 import { useStatementLists } from "./useStatementLists";
 
-const SORT_COLUMNS: readonly StatementSortBy[] = ["status", "completionReturnDate", "createdAt", "updatedAt"];
-
-const DATE_FILTERS: ColumnFilterSpec[] = [
-  {
-    kind: "range",
-    key: "completionReturnDate",
-    label: STATEMENT_DATE_LABELS.completionReturnDate,
-    range: "date",
-    minKey: "completionReturnDateFrom",
-    maxKey: "completionReturnDateTo",
-  },
-];
+const SORT_COLUMNS: readonly StatementSortBy[] = ["status", "createdAt", "updatedAt"];
 
 type DialogState = { mode: "create" } | { mode: "edit"; statement: StatementItem } | null;
 
@@ -61,7 +49,6 @@ function printColumns(statuses: OptionList, installments: OptionList): PrintColu
       header: "دفعة",
       cell: (row) => (row.installment ? (installments.nameOf(row.installment) ?? row.installment) : "—"),
     },
-    { header: STATEMENT_DATE_LABELS.completionReturnDate, cell: (row) => <span dir="ltr">{formatDateOnly(row.completionReturnDate)}</span> },
     { header: "تاريخ الصرف", cell: (row) => <span dir="ltr">{formatDateOnly(row.paymentDate)}</span> },
     {
       header: "النسبة المؤوية للصرف",
@@ -83,7 +70,6 @@ function StatementsPageContent() {
       defaultSortBy: "createdAt",
       defaultSortDir: "desc",
       filterValues: {
-        ...columnFilterOptions(DATE_FILTERS).filterValues,
         contractId: contracts.ids,
         status: statuses.ids,
         installment: installments.ids,
@@ -92,12 +78,10 @@ function StatementsPageContent() {
     [contracts.ids, statuses.ids, installments.ids]
   );
   const list = useListState(listOptions);
-  const { header, params: dateParams, printFilters } = columnFilters(list, DATE_FILTERS);
   const filters: StatementFilters = {
     contractId: list.filters.contractId,
     status: list.filters.status,
     installment: list.filters.installment,
-    ...dateParams,
   };
   const waiting = waitingForOptions([
     [filters.contractId, contracts],
@@ -148,14 +132,6 @@ function StatementsPageContent() {
     header: "دفعة",
     className: "whitespace-nowrap text-muted-foreground",
     cell: (item) => (item.installment ? (installments.nameOf(item.installment) ?? item.installment) : "—"),
-  },
-  {
-    key: "completionReturnDate",
-    header: STATEMENT_DATE_LABELS.completionReturnDate,
-    headerControl: header("completionReturnDate"),
-    sortKey: "completionReturnDate",
-    className: "whitespace-nowrap text-muted-foreground",
-    cell: (item) => <DateOnlyText value={item.completionReturnDate} />,
   },
   {
     key: "paymentDate",
@@ -216,7 +192,6 @@ function StatementsPageContent() {
       (rows, printedAt) => ({
         title: "المستخلصات",
         filters: activeFilters([
-          ...printFilters,
           ["رقم العقد", filterName(filters.contractId, contracts, rows, (row) => row.contractNumber)],
           ["موقف المستخلص", filters.status ? (statuses.nameOf(filters.status) ?? filters.status) : undefined],
           ["دفعة", filters.installment ? (installments.nameOf(filters.installment) ?? filters.installment) : undefined],

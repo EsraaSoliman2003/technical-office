@@ -11,7 +11,7 @@ export const getDelegationSchema = () => {
   return z.object({
     projectId: z.string().min(1, { message: "اختر المشروع" }),
     projectCode: codeText(MAX_PROJECT_CODE_LENGTH, "كود المشروع"),
-    projectItem: optionalText(MAX_PROJECT_ITEM_LENGTH, "الجزء أو البند يجب ألا يزيد عن 200 حرف"),
+    projectItem: optionalText(MAX_PROJECT_ITEM_LENGTH, "المنطقة أو القطاع يجب ألا يزيد عن 200 حرف"),
     delegationDate: dateText,
     materialType: z.enum(["", "Iron", "Cement"]),
     contractId: z.string().min(1, { message: "اختر أمر التوريد" }),

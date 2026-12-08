@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { X } from "lucide-react";
-import { Badge } from "@/components/ui";
+import { ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { isActive, NAV_ITEMS } from "./navigation";
 
@@ -21,6 +20,17 @@ export const SIDEBAR_ID = "app-sidebar";
 /** The app's navigation (on the start side, i.e. the right in RTL). */
 export default function Sidebar({ desktopOpen, mobileOpen, onMobileClose }: SidebarProps) {
   const pathname = usePathname() ?? "/";
+  const [materialsOpen, setMaterialsOpen] = useState(false);
+
+  const materialsGroup = NAV_ITEMS.find((item) => "children" in item);
+  const materialsActive =
+    materialsGroup && "children" in materialsGroup
+      ? materialsGroup.children.some((item) => isActive(item.href, pathname))
+      : false;
+
+  useEffect(() => {
+    if (materialsActive) setMaterialsOpen(true);
+  }, [materialsActive]);
 
   // Esc closes the drawer.
   useEffect(() => {
@@ -62,21 +72,63 @@ export default function Sidebar({ desktopOpen, mobileOpen, onMobileClose }: Side
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-3">
+        <nav className="scrollbar-hide flex-1 overflow-y-auto p-3">
           <ul className="space-y-1">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
-              if (!item.href) {
+              if ("children" in item) {
                 return (
                   <li key={item.title}>
-                    <span
-                      aria-disabled="true"
-                      className="flex cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground/70"
+                    <button
+                      type="button"
+                      aria-expanded={materialsOpen}
+                      aria-controls="materials-submenu"
+                      onClick={() => setMaterialsOpen((open) => !open)}
+                      className={cn(
+                        "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors justify-between",
+                        materialsActive
+                          ? "bg-primary/10 text-primary-text"
+                          : "text-foreground hover:bg-surface-muted hover:text-primary-text"
+                      )}
                     >
-                      <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-                      <span className="flex-1">{item.title}</span>
-                      <Badge variant="accent">قريبًا</Badge>
-                    </span>
+                      <div className="flex items-center gap-3">
+                        <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+                        <span className="flex-1">{item.title}</span>
+                      </div>
+                      <ChevronDown
+                        size={16}
+                        aria-hidden="true"
+                        className={cn("transition-transform", materialsOpen && "rotate-180")}
+                      />
+                    </button>
+                    <ul
+                      id="materials-submenu"
+                      hidden={!materialsOpen}
+                      className="ms-5 mt-1 space-y-1 border-s border-border ps-3"
+                    >
+                      {item.children.map((child) => {
+                        const ChildIcon = child.icon;
+                        const childActive = isActive(child.href, pathname);
+                        return (
+                          <li key={child.href}>
+                            <Link
+                              href={child.href}
+                              onClick={onMobileClose}
+                              aria-current={childActive ? "page" : undefined}
+                              className={cn(
+                                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors",
+                                childActive
+                                  ? "bg-primary text-white shadow-sm"
+                                  : "text-foreground hover:bg-surface-muted hover:text-primary-text"
+                              )}
+                            >
+                              <ChildIcon size={18} strokeWidth={1.75} aria-hidden="true" />
+                              {child.title}
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </li>
                 );
               }

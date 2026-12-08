@@ -42,7 +42,9 @@ export function SegmentedFilter({ label, items, value, onChange }: SegmentedFilt
             )}
           >
             {item.label}
-            {item.count !== undefined && <span className="ms-1.5 tabular-nums opacity-80">({item.count})</span>}
+            {item.count !== undefined && (
+              <span className="ms-1.5 text-xs tabular-nums opacity-80">({item.count})</span>
+            )}
           </button>
         );
       })}

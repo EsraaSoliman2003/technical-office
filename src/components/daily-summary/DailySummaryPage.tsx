@@ -11,6 +11,7 @@ import { useLabeledList, useOptionList, waitingForOptions } from "@/components/o
 import PrintView, { activeFilters, type PrintColumn, type PrintJob } from "@/components/print/PrintView";
 import { isStatementCounterStatus } from "@/components/statements/labels";
 import { Button, EmptyState } from "@/components/ui";
+import { useCompanyOptionsQuery } from "@/rtk/endpoints/companyApi";
 import { useContractMetaQuery, useListContractsQuery } from "@/rtk/endpoints/contractApi";
 import { useListLettersQuery } from "@/rtk/endpoints/letterApi";
 import { useProjectOptionsQuery } from "@/rtk/endpoints/projectApi";
@@ -18,7 +19,7 @@ import { useStatementMetaQuery } from "@/rtk/endpoints/statementApi";
 import { getFailureMessage, isApiFailure } from "@/utils/apiFailure";
 import { SkeletonTiles, SummaryTile, type SummaryTileData } from "./SummaryTile";
 
-/** Only `?projectId=` is used; the list options are what `useListState` needs for it. */
+/** The list options are the allowed values for the `?projectId=` and `?companyId=` filters. */
 const LIST_BASE: Omit<ListStateOptions<"createdAt">, "filterValues"> = {
   pageSize: 1,
   sortColumns: ["createdAt"],
@@ -34,7 +35,7 @@ const PRINT_COLUMNS: PrintColumn<PrintRow>[] = [
   { header: "العدد", cell: (row) => <span dir="ltr">{row.count}</span> },
 ];
 
-/** `/contracts/?…` keeping the project (and `/statements/` for all statements). */
+/** `/contracts/?…` retaining the selected project and company. */
 function href(path: string, params: Record<string, string | undefined>) {
   const query = new URLSearchParams(
     Object.entries(params).flatMap(([key, value]) => (value ? [[key, value] as [string, string]] : []))
@@ -70,6 +71,7 @@ function SummarySection({ title, children }: { title: string; children: ReactNod
 
 function DailySummaryContent() {
   const projects = useOptionList(useProjectOptionsQuery());
+  const companies = useOptionList(useCompanyOptionsQuery());
   const contractMeta = useContractMetaQuery();
   const statementMeta = useStatementMetaQuery();
   const statuses = useLabeledList(contractMeta.currentData?.statuses, contractMeta.isLoading, contractMeta.isError);
@@ -84,18 +86,22 @@ function DailySummaryContent() {
     statementMeta.isError
   );
 
-  // ?projectId= synced like the other pages (an unknown id is dropped once the options load).
+  // The filters are synced like the other pages (unknown ids are dropped once the options load).
   const listOptions = useMemo<ListStateOptions<"createdAt">>(
-    () => ({ ...LIST_BASE, filterValues: { projectId: projects.ids } }),
-    [projects.ids]
+    () => ({ ...LIST_BASE, filterValues: { projectId: projects.ids, companyId: companies.ids } }),
+    [projects.ids, companies.ids]
   );
   const list = useListState(listOptions);
   const projectId = list.filters.projectId;
-  const waiting = waitingForOptions([[projectId, projects]]);
+  const companyId = list.filters.companyId;
+  const waiting = waitingForOptions([
+    [projectId, projects],
+    [companyId, companies],
+  ]);
 
-  // One request feeds the contract sections: the contracts list's counters for the project (one row only).
+  // One request feeds the contract sections: the contracts list's counters for the selected filters (one row only).
   const query = useListContractsQuery(
-    waiting ? skipToken : { page: 1, pageSize: 1, sortBy: "createdAt", sortDir: "desc", projectId }
+    waiting ? skipToken : { page: 1, pageSize: 1, sortBy: "createdAt", sortDir: "desc", projectId, companyId }
   );
   const { refetch } = query;
   const page = query.currentData;
@@ -126,35 +132,64 @@ function DailySummaryContent() {
   const statusCount = countsOf(page?.statusCounts.statuses);
   const advanceCount = countsOf(page?.advanceCounts.statuses);
   const statementCount = countsOf(page?.statementCounts.statuses);
-  const keep = { projectId };
+  const contractFilters = { projectId, companyId };
+  const letterFilters = { projectId };
+  const visibleAdvanceStatuses = advanceStatuses.options.filter((option) =>
+    ADVANCE_COUNTER_STATUSES.includes(option.value)
+  );
+  const visibleAdvanceTotal = advanceCount
+    ? visibleAdvanceStatuses.reduce((total, option) => total + advanceCount(option.value), 0)
+    : undefined;
+  const visibleStatementStatuses = statementStatuses.options.filter(isStatementCounterStatus);
+  const visibleStatementTotal = statementCount
+    ? visibleStatementStatuses.reduce((total, option) => total + statementCount(option.value), 0)
+    : undefined;
+  const contractStatusTiles = statuses.options.map((option) => ({
+    key: option.value,
+    label: option.label,
+    count: statusCount?.(option.value),
+    href: href("/contracts/", { status: option.value, ...contractFilters }),
+  }));
+  const prioritizedStatusTiles = ["موقع", "كتيبة"].flatMap((label) =>
+    contractStatusTiles.filter((tile) => tile.label === label)
+  );
+  const remainingStatusTiles = contractStatusTiles.filter(
+    (tile) => tile.label !== "موقع" && tile.label !== "كتيبة"
+  );
 
   const sections: Section[] = [
     {
       title: "موقف العقد",
       skeletons: 8,
       tiles: statuses.ids && [
-        { key: "all", label: "الكل", count: page?.statusCounts.all, href: href("/contracts/", keep), neutral: true },
-        // Every status from meta, in its order (new ones appear automatically).
-        ...statuses.options.map((option) => ({
-          key: option.value,
-          label: option.label,
-          count: statusCount?.(option.value),
-          href: href("/contracts/", { status: option.value, ...keep }),
-        })),
+        {
+          key: "all",
+          label: "الكل",
+          count: page?.statusCounts.all,
+          href: href("/contracts/", contractFilters),
+          neutral: true,
+        },
+        ...prioritizedStatusTiles,
+        ...remainingStatusTiles,
       ],
     },
     {
       title: "موقف السلفة",
       skeletons: 5,
       tiles: advanceStatuses.ids && [
-        ...advanceStatuses.options
-          .filter((option) => ADVANCE_COUNTER_STATUSES.includes(option.value))
-          .map((option) => ({
-            key: option.value,
-            label: option.label,
-            count: advanceCount?.(option.value),
-            href: href("/contracts/", { advanceStatus: option.value, ...keep }),
-          })),
+        {
+          key: "all",
+          label: "الكل",
+          count: visibleAdvanceTotal,
+          href: "/advances/",
+          neutral: true,
+        },
+        ...visibleAdvanceStatuses.map((option) => ({
+          key: option.value,
+          label: option.label,
+          count: advanceCount?.(option.value),
+          href: href("/contracts/", { advanceStatus: option.value, ...contractFilters }),
+        })),
       ],
     },
     {
@@ -164,37 +199,40 @@ function DailySummaryContent() {
         {
           key: "all",
           label: "الكل",
-          // Every statement (incl. معلق and تم الصرف).
-          count: page?.statementCounts.statuses.reduce((sum, entry) => sum + entry.count, 0),
+          count: visibleStatementTotal,
           href: "/statements/",
           neutral: true,
         },
-        ...statementStatuses.options
-          .filter(isStatementCounterStatus)
-          .map((option) => ({
-            key: option.value,
-            label: option.label,
-            count: statementCount?.(option.value),
-            href: href("/contracts/", { statementStatus: option.value, ...keep }),
-          })),
+        ...visibleStatementStatuses.map((option) => ({
+          key: option.value,
+          label: option.label,
+          count: statementCount?.(option.value),
+          href: href("/contracts/", { statementStatus: option.value, ...contractFilters }),
+        })),
       ],
     },
     {
       title: "موقف الجوابات",
       skeletons: 3,
       tiles: [
-        { key: "all", label: "الكل", count: letterCounts?.all, href: href("/letters/", keep), neutral: true },
+        {
+          key: "all",
+          label: "الكل",
+          count: letterCounts?.all,
+          href: href("/letters/", letterFilters),
+          neutral: true,
+        },
         {
           key: "followUp",
           label: "متابعة",
           count: letterCounts?.followUp,
-          href: href("/letters/", { ...keep, followUp: "true" }),
+          href: href("/letters/", { ...letterFilters, followUp: "true" }),
         },
         {
           key: "noFollowUp",
           label: "بدون متابعة",
           count: letterCounts?.noFollowUp,
-          href: href("/letters/", { ...keep, followUp: "false" }),
+          href: href("/letters/", { ...letterFilters, followUp: "false" }),
         },
       ],
     },
@@ -213,8 +251,11 @@ function DailySummaryContent() {
       })),
     }));
     setPrintJob({
-      title: "التمام اليومي",
-      filters: activeFilters([["المشروع", projectId ? (projects.nameOf(projectId) ?? projectId) : undefined]]),
+      title: "الرئيسية",
+      filters: activeFilters([
+        ["المشروع", projectId ? (projects.nameOf(projectId) ?? projectId) : undefined],
+        ["الشركة", companyId ? (companies.nameOf(companyId) ?? companyId) : undefined],
+      ]),
       columns: PRINT_COLUMNS,
       rows: [],
       groups,
@@ -238,7 +279,7 @@ function DailySummaryContent() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 className="flex items-center gap-3 text-2xl font-bold text-foreground">
           <span className="h-7 w-1.5 rounded-full bg-primary" aria-hidden="true" />
-          التمام اليومي
+          الرئيسية
         </h1>
         <div className="flex flex-wrap items-center gap-2">
           <OptionFilter
@@ -247,6 +288,13 @@ function DailySummaryContent() {
             list={projects}
             value={projectId}
             onChange={(value) => list.setFilter("projectId", value)}
+          />
+          <OptionFilter
+            label="اسم الشركة"
+            allLabel="كل الشركات"
+            list={companies}
+            value={companyId}
+            onChange={(value) => list.setFilter("companyId", value)}
           />
           <Button variant="secondary" onClick={print} disabled={!printable}>
             <Printer size={18} aria-hidden="true" />
@@ -277,7 +325,7 @@ function DailySummaryContent() {
       {failed ? (
         <EmptyState
           icon={AlertTriangle}
-          title="تعذر تحميل التمام اليومي"
+          title="تعذر تحميل الرئيسية"
           description={metaFailed ? "تعذر تحميل الحالات" : getFailureMessage(failure)}
           action={
             <Button variant="secondary" onClick={retry}>

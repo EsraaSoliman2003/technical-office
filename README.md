@@ -67,7 +67,7 @@ The backend must allow the site's origin in its CORS settings.
 
 ```
 src/
-  app/                 routes: (auth)/login, (all)/ (protected pages: home = التمام اليومي, /data, /data/<lookup>, /contracts, /advances, /statements, /materials-hub, /minutes, /letters, /delegations)
+  app/                 routes: (auth)/login, (all)/ (protected pages: home = الرئيسية, /data and its lookup/report pages, /contracts, /advances, /statements, /minutes, /letters, /delegations)
   components/          shell (navbar + collapsible sidebar: navigation.ts lists the sections), guards, hub cards, ui/ (Button, Input, Modal, ...)
     list/              reusable list screen: URL list state + filters (multi-value, ranges), page shell, table, toolbar
                        filters, column-header filters sent to the server (columnFilters.tsx), cells
