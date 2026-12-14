@@ -16,6 +16,9 @@ export const CONTRACT_ATTACHMENT_LABELS: Record<ContractAttachmentCategory, stri
   approvedQuantities: "الحصر المعتمد",
 };
 
+/** The calculated value's label (the server's `contractValue`); قيمة العقد is the entered `enteredValue`. */
+export const LAST_STAGE_VALUE_LABEL = "قيمة آخر موقف للعقد";
+
 /** The journey dates' labels (in `CONTRACT_DATE_FIELDS` order). */
 export const CONTRACT_DATE_LABELS: Record<ContractDateField, string> = {
   boqSubmissionDate: "تاريخ التسليم",
@@ -24,6 +27,7 @@ export const CONTRACT_DATE_LABELS: Record<ContractDateField, string> = {
 };
 
 export const CONTRACT_VALUE_LABELS: Record<ContractValueField, string> = {
+  enteredValue: "قيمة العقد",
   battalionValue: "قيمة الكتيبة",
   managementValue: "قيمة الادارة",
   authorityValue: "قيمة الهيئة",
@@ -36,7 +40,7 @@ export function contractLabel(item: Pick<ContractItem, "contractNumber" | "name"
   return `العقد ${item.contractNumber} (${item.name})`;
 }
 
-/** قيمة العقد: الهيئة ?? الادارة ?? الكتيبة (like the server). */
+/** قيمة آخر موقف للعقد: الهيئة ?? الادارة ?? الكتيبة (like the server). */
 export function contractValueOf(values: Partial<Record<ContractValueField, number | null>>): number | null {
   return values.authorityValue ?? values.managementValue ?? values.battalionValue ?? null;
 }
