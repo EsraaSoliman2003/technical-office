@@ -163,6 +163,7 @@ export function StatementMaterialsField({
                       loading={loading}
                       disabled={disabled}
                       error={rowErrors?.materialId?.message}
+                      portalList
                       className="min-w-0"
                     />
                   )}
