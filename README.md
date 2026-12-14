@@ -118,6 +118,10 @@ src/
   amount minus the materials total, with the API computing the saved values.
 - خامات سابقة: amounts saved before خامات العقد (flat الحديد / الأسمنت values, old «خامات أخرى») are shown read-only
   and still count in إجمالي الخامات.
+- In «الخصومات والصرف» the materials are one aligned table (# | الخامة | الكمية | سعر الوحدة من العقد | القيمة), with
+  the خامات سابقة as «سابقة» rows and إجمالي الخامات in its footer, then إجمالي الخامات / صافي الصرف tiles (صافي الصرف is
+  red when negative). Rows become cards on small screens. The statements table shows بيان العقد in a wide column
+  (up to 3 lines, full name in the tooltip).
 
 ## Delegations and company material withdrawals
 
