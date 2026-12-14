@@ -76,9 +76,9 @@ src/
     form/              shared form fields: dropdown from an options list, select, clearable date, decimal
     options/           options endpoints → dropdown lists (+ filter helpers)
     print/             in-app A4 print view + export → print flow (طباعة / PDF)
-    companies/         company attachments viewer (the الشركات page is merged into المشاريع والشركات)
-    projects/          المشاريع والشركات screen: a project with its company and التفويض; one form for both (materials,
-                       project attachments per category, company attachments); /data/companies/ redirects here
+    companies/         الشركات screen (/data/companies/): name, السجل التجاري, الموبايل, attachments; own add/edit form
+    projects/          المشاريع screen (/data/projects/): project fields, الخامات, attachments per category; own form. A
+                       project's saved الشركة / التفويض links are no longer shown but an edit sends them back unchanged
     company-materials/ خامات الشركات screen: dropdown filters, total quantity, print / PDF view
     material-deliveries/ خامات المشاريع screen (one row per delivery): filters, totals panel, print
     contracts/         العقود screen: status + السلفة + المستخلص counters, filters, totals, print, sections form, الأوراق المستلمة; قيمة العقد (enteredValue) is entered by hand, قيمة آخر موقف للعقد (contractValue) is calculated

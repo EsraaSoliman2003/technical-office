@@ -1,6 +1,7 @@
 import {
   Boxes,
   Briefcase,
+  Building2,
   Factory,
   FileChartColumn,
   FlaskConical,
@@ -50,8 +51,8 @@ const sections: DataSection[] = [
   {
     title: "المشاريع والشركات",
     items: [
-      // One page for both (a project with its company); /data/companies/ redirects to it.
-      { title: "المشاريع والشركات", icon: Briefcase, href: "/data/projects/" },
+      { title: "المشاريع", icon: Briefcase, href: "/data/projects/" },
+      { title: "الشركات", icon: Building2, href: "/data/companies/" },
       // انواع المشاريع is hidden from this hub (the page still works at /data/project-types/).
     ],
   },
