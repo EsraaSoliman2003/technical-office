@@ -101,15 +101,20 @@ export type ContractListParams = ListParams<ContractSortBy> & ColumnFilterParams
 export type ContractExportParams = Omit<ListParams<ContractSortBy>, "page" | "pageSize"> & ColumnFilterParams;
 
 /** The page plus the total value and the count per status ("all" = every status) for the other filters. */
+/** One counter: how many, and their money value (قيمة العقد / قيمة السلفة / قيمة المستخلص; none = 0). */
+export type CounterEntry = { status: string; count: number; value: number };
+
 /** The counter buttons (from the server): every status in journey order, for all filters except status. */
 export type ContractStatusCounts = {
   all: number;
-  statuses: { status: string; count: number }[];
+  /** Sum of every status's value. */
+  allValue: number;
+  statuses: CounterEntry[];
 };
 
-/** The السلفة counter row (from the server): count per advance status. */
+/** The السلفة counter row (from the server): count and قيمة السلفة per advance status. */
 export type ContractAdvanceCounts = {
-  statuses: { status: string; count: number }[];
+  statuses: CounterEntry[];
 };
 
 export type ContractPage = PagedResult<ContractItem> & {
@@ -118,8 +123,8 @@ export type ContractPage = PagedResult<ContractItem> & {
   /** إجمالي السلف. */
   totalAdvanceValue: number;
   advanceCounts: ContractAdvanceCounts;
-  /** The موقف المستخلص counter row: count per statement status. */
-  statementCounts: { statuses: { status: string; count: number }[] };
+  /** The موقف المستخلص counter row: count and قيمة المستخلص per statement status. */
+  statementCounts: { statuses: CounterEntry[] };
 };
 
 export type SaveContractRequest = Omit<

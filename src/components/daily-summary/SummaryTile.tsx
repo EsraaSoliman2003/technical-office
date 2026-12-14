@@ -2,12 +2,17 @@
 
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { formatAmount } from "@/lib/numbers";
 
 export type SummaryTileData = {
   key: string;
   label: string;
   /** undefined while loading. */
   count: number | undefined;
+  /** The money value under the count (undefined while loading); only on tiles with `withValue`. */
+  value?: number;
+  /** Show the القيمة line (the contract sections; not الجوابات). */
+  withValue?: boolean;
   /** The matching filtered list. */
   href: string;
   /** "الكل" tiles: no 0 / > 0 colour. */
@@ -26,12 +31,18 @@ function toneOf(tile: SummaryTileData) {
     : "border-accent/40 bg-accent-soft text-accent-text hover:border-accent/70";
 }
 
-/** One counter: its label and the big count, a link to the matching filtered list. */
+/** One counter: its label, the big count and (contract sections) the value, a link to the matching filtered list. */
 export function SummaryTile({ tile }: { tile: SummaryTileData }) {
+  const loading = tile.count === undefined || (tile.withValue && tile.value === undefined);
+  const description = loading
+    ? "جاري التحميل"
+    : tile.withValue
+      ? `العدد ${tile.count}، القيمة ${formatAmount(tile.value ?? 0)}`
+      : String(tile.count);
   return (
     <Link
       href={tile.href}
-      aria-label={`${tile.label}: ${tile.count ?? "جاري التحميل"}`}
+      aria-label={`${tile.label}: ${description}`}
       className={cn(
         base,
         toneOf(tile),
@@ -46,16 +57,25 @@ export function SummaryTile({ tile }: { tile: SummaryTileData }) {
           {tile.count}
         </span>
       )}
+      {tile.withValue &&
+        (tile.value === undefined ? (
+          <span aria-hidden="true" className="h-4 w-20 animate-pulse rounded bg-surface-muted" />
+        ) : (
+          <span dir="ltr" className="text-xs font-medium tabular-nums opacity-80" title="القيمة">
+            {formatAmount(tile.value)}
+          </span>
+        ))}
     </Link>
   );
 }
 
-/** Skeleton tiles while the labels (meta) load. */
-export function SkeletonTiles({ count }: { count: number }) {
+/** Skeleton tiles while the labels (meta) load (`withValue`: with the القيمة line, so the height doesn't jump). */
+export function SkeletonTiles({ count, withValue = false }: { count: number; withValue?: boolean }) {
   return Array.from({ length: count }, (_, index) => (
     <div key={index} aria-hidden="true" className={cn(base, "border-border bg-surface")}>
       <span className="h-4 w-16 animate-pulse rounded bg-surface-muted" />
       <span className="h-7 w-12 animate-pulse rounded bg-surface-muted" />
+      {withValue && <span className="h-4 w-20 animate-pulse rounded bg-surface-muted" />}
     </div>
   ));
 }
