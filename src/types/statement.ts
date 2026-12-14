@@ -15,13 +15,12 @@ export const STATEMENT_DATE_FIELDS = [
 ] as const;
 export type StatementDateField = (typeof STATEMENT_DATE_FIELDS)[number];
 
-export const STATEMENT_MATERIAL_INPUT_FIELDS = [
-  "ironQuantity", "ironUnitPrice", "cementQuantity", "cementUnitPrice",
-] as const;
-export type StatementMaterialInputField = (typeof STATEMENT_MATERIAL_INPUT_FIELDS)[number];
-
-export type StatementMaterialInput = { name: string; quantity: number; unitPrice: number };
-export type StatementMaterial = StatementMaterialInput & { value: number };
+/** A material line sent on save: a material from the contract's خامات العقد and its quantity (no price). */
+export type StatementMaterialInput = { materialId: string; quantity: number };
+/** A saved line: its price was the contract's when the line was added, and is kept on later edits. */
+export type StatementMaterialLine = StatementMaterialInput & { materialName: string; unitPrice: number; value: number };
+/** خامات سابقة: an amount from before task 025 (flat الحديد / الأسمنت, old «خامات أخرى»); read-only, still counted. */
+export type StatementLegacyMaterial = { name: string; value: number };
 
 /** Short optional texts (المختص, موقف التامينات, جواب مركزية, التكويد). المختص replaced الرتبة + الضابط (task 024). */
 export const STATEMENT_TEXT_FIELDS = [
@@ -34,7 +33,6 @@ export type StatementTextField = (typeof STATEMENT_TEXT_FIELDS)[number];
 
 export type StatementItem = AuditFields &
   Record<StatementDateField, string | null> &
-  Record<StatementMaterialInputField, number | null> &
   Record<StatementTextField, string | null> & {
     id: string;
     contractId: string;
@@ -52,11 +50,11 @@ export type StatementItem = AuditFields &
     paymentPercent: number | null;
     /** دفعة (a meta `installments` value). */
     installment: string | null;
-    ironValue: number | null;
-    cementValue: number | null;
     netPayment: number | null;
-    otherMaterials: StatementMaterial[];
-    /** Sum of material line values. */
+    /** الخامات: lines by material name. */
+    materials: StatementMaterialLine[];
+    legacyMaterials: StatementLegacyMaterial[];
+    /** Sum of the line and legacy values. */
     materialsTotal: number | null;
     notes: string | null;
     /** موقف المستخلص: calculated by the server from the dates (never sent). */
@@ -100,11 +98,10 @@ export type SaveStatementRequest = Omit<
   | "companyCommercialRegister"
   | "contractValue"
   | "paymentPercent"
-  | "ironValue"
-  | "cementValue"
   | "netPayment"
-  | "otherMaterials"
+  | "materials"
+  | "legacyMaterials"
   | "materialsTotal"
   | "status"
   | "attachmentCount"
-> & { otherMaterials: StatementMaterialInput[] };
+> & { materials: StatementMaterialInput[] };

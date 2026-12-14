@@ -26,8 +26,6 @@ export const CONTRACT_VALUE_FIELDS = [
   "battalionValue",
   "managementValue",
   "authorityValue",
-  "ironRate",
-  "cementRate",
 ] as const;
 export type ContractValueField = (typeof CONTRACT_VALUE_FIELDS)[number];
 
@@ -63,7 +61,11 @@ export type ContractItem = AuditFields &
 
 export type ContractAttachmentDto = AttachmentDto & { category: ContractAttachmentCategory };
 
-export type ContractDto = ContractItem & { attachments: ContractAttachmentDto[] };
+/** One line of خامات العقد: a material and its contract price (سعر الوحدة). */
+export type ContractMaterial = { materialId: string; materialName: string; unitPrice: number };
+
+/** `GET /api/contracts/{id}` (and the save results): the item plus attachments and خامات العقد (not in the list). */
+export type ContractDto = ContractItem & { attachments: ContractAttachmentDto[]; materials: ContractMaterial[] };
 
 export type ContractSortBy =
   | "contractNumber"
@@ -142,7 +144,10 @@ export type SaveContractRequest = Omit<
   | "pendingPaperCount"
   | "statementCount"
   | "statementsTotal"
->;
+> & {
+  /** خامات العقد: replaces the whole list. */
+  materials: { materialId: string; unitPrice: number }[];
+};
 
 /** A paper received for a contract (الأوراق المستلمة خاصة بالمشروع). */
 export type ContractPaperDto = AuditFields & {

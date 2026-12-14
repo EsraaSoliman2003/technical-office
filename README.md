@@ -108,9 +108,16 @@ src/
   dialog, the statements table, its date filter and sort, and prints. استيفاء comes from `/api/statements/meta`.
 - The statement form shows دفعة options جاري 1–جاري 5, ختامي and أول ختامي from metadata. The approval section displays
   the dates starting at الإدارة.
-- Enter the quantity and unit price for الحديد and الأسمنت and add other materials when needed. The form recalculates
-  each line value and the total immediately. صافي الصرف is the statement amount minus the materials total, with the
-  API computing the saved values.
+- The contract form's القيم section has «خامات العقد» (up to 50 rows): a material from البيانات → الخامات and its
+  سعر الوحدة. They replace فئة الحديد / فئة الاسمنت (the API moved the old rates into this list). The rows load with the
+  contract's details, and saving waits until they have loaded so the list is never wiped.
+- The statement form's الخامات rows (up to 20) pick from the chosen contract's خامات العقد, shown as «الخامة — السعر»;
+  only الكمية is typed. سعر الوحدة is the contract's and read-only. A line the statement already has keeps its saved
+  price (as the API does), and choosing another contract clears the rows. Before a contract is chosen the list says
+  «اختر العقد أولاً». The form recalculates each line value and the total immediately. صافي الصرف is the statement
+  amount minus the materials total, with the API computing the saved values.
+- خامات سابقة: amounts saved before خامات العقد (flat الحديد / الأسمنت values, old «خامات أخرى») are shown read-only
+  and still count in إجمالي الخامات.
 
 ## Delegations and company material withdrawals
 

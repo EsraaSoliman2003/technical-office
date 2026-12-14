@@ -7,7 +7,7 @@ import {
   type StatementTextField,
 } from "@/types/statement";
 import { dateText, notesText, optionalText } from "./codeText";
-import { decimalText, optionalDecimalText } from "./decimalText";
+import { decimalText, optionalDecimalText, quantityText } from "./decimalText";
 
 /** Max length of المختص, موقف التامينات, جواب مركزية and التكويد. */
 export const MAX_STATEMENT_TEXT_LENGTH = 200;
@@ -26,8 +26,8 @@ const texts = Object.fromEntries(
 /** A valid typed amount as a number (null when empty or invalid). */
 const valueOf = (text: string) => (checkDecimal(text, 2) === "ok" ? parseDecimal(text) : null);
 
-export const MAX_STATEMENT_OTHER_MATERIALS = 50;
-export const MAX_STATEMENT_MATERIAL_NAME = 200;
+/** الخامات: at most 20 lines (server limit). */
+export const MAX_STATEMENT_MATERIALS = 20;
 
 export const getStatementSchema = () => {
   return z.object({
@@ -44,30 +44,26 @@ export const getStatementSchema = () => {
     installment: z.string(),
     notes: notesText(),
     ...dates,
-    ironQuantity: optionalDecimalText(3),
-    ironUnitPrice: optionalDecimalText(2),
-    cementQuantity: optionalDecimalText(3),
-    cementUnitPrice: optionalDecimalText(2),
-    otherMaterials: z.array(z.object({
-      name: z.string().trim()
-        .min(1, "اسم الخامة مطلوب")
-        .max(MAX_STATEMENT_MATERIAL_NAME, `اسم الخامة يجب ألا يزيد عن ${MAX_STATEMENT_MATERIAL_NAME} حرف`),
-      quantity: decimalText("الكمية مطلوبة", 3),
-      unitPrice: decimalText("سعر الوحدة مطلوب", 2),
-    })).max(MAX_STATEMENT_OTHER_MATERIALS, `لا يمكن إضافة أكثر من ${MAX_STATEMENT_OTHER_MATERIALS} خامة إضافية`),
+    /** الخامات: a material of the contract (once) and its quantity (> 0, 3 decimals); the price is the contract's. */
+    materials: z
+      .array(
+        z.object({
+          materialId: z.string().min(1, { message: "اختر الخامة" }),
+          quantity: quantityText(),
+        })
+      )
+      .max(MAX_STATEMENT_MATERIALS, { message: `لا يمكن إضافة أكثر من ${MAX_STATEMENT_MATERIALS} خامة` })
+      .superRefine((rows, ctx) => {
+        const seen = new Set<string>();
+        rows.forEach((row, index) => {
+          if (!row.materialId) return;
+          if (seen.has(row.materialId)) {
+            ctx.addIssue({ code: "custom", path: [index, "materialId"], message: "هذه الخامة مضافة من قبل" });
+          }
+          seen.add(row.materialId);
+        });
+      }),
     ...texts,
-  }).superRefine((values, context) => {
-    const pairs = [["ironQuantity", "ironUnitPrice"], ["cementQuantity", "cementUnitPrice"]] as const;
-    for (const [quantityField, priceField] of pairs) {
-      const quantity = checkDecimal(values[quantityField], 3);
-      const price = checkDecimal(values[priceField], 2);
-      if (quantity === "empty" && price !== "empty") {
-        context.addIssue({ code: "custom", path: [quantityField], message: "الكمية مطلوبة عند إدخال سعر الوحدة" });
-      }
-      if (quantity !== "empty" && price === "empty") {
-        context.addIssue({ code: "custom", path: [priceField], message: "سعر الوحدة مطلوب عند إدخال الكمية" });
-      }
-    }
   });
 };
 

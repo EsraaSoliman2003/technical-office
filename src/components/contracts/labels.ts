@@ -31,8 +31,6 @@ export const CONTRACT_VALUE_LABELS: Record<ContractValueField, string> = {
   battalionValue: "قيمة الكتيبة",
   managementValue: "قيمة الادارة",
   authorityValue: "قيمة الهيئة",
-  ironRate: "فئة الحديد",
-  cementRate: "فئة الاسمنت",
 };
 
 /** Name of a contract in aria-labels and confirmations: "العقد 123 (اسم العقد)". */
