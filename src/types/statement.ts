@@ -23,10 +23,9 @@ export type StatementMaterialInputField = (typeof STATEMENT_MATERIAL_INPUT_FIELD
 export type StatementMaterialInput = { name: string; quantity: number; unitPrice: number };
 export type StatementMaterial = StatementMaterialInput & { value: number };
 
-/** Short optional texts (الرتبة, الضابط, موقف التامينات, جواب مركزية, التكويد). */
+/** Short optional texts (المختص, موقف التامينات, جواب مركزية, التكويد). المختص replaced الرتبة + الضابط (task 024). */
 export const STATEMENT_TEXT_FIELDS = [
-  "officerRank",
-  "officerName",
+  "specialist",
   "insuranceStatus",
   "centralLetter",
   "coding",

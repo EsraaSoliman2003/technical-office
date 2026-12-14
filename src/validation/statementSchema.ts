@@ -9,20 +9,18 @@ import {
 import { dateText, notesText, optionalText } from "./codeText";
 import { decimalText, optionalDecimalText } from "./decimalText";
 
-/** Max length of الضابط, موقف التامينات, جواب مركزية and التكويد. */
+/** Max length of المختص, موقف التامينات, جواب مركزية and التكويد. */
 export const MAX_STATEMENT_TEXT_LENGTH = 200;
-/** الرتبة is shorter on the server (100). */
-const MAX_LENGTH_OF: Partial<Record<StatementTextField, number>> = { officerRank: 100 };
 
 const dates = Object.fromEntries(STATEMENT_DATE_FIELDS.map((field) => [field, dateText])) as Record<
   StatementDateField,
   typeof dateText
 >;
 const texts = Object.fromEntries(
-  STATEMENT_TEXT_FIELDS.map((field) => {
-    const max = MAX_LENGTH_OF[field] ?? MAX_STATEMENT_TEXT_LENGTH;
-    return [field, optionalText(max, `النص يجب ألا يزيد عن ${max} حرف`)];
-  })
+  STATEMENT_TEXT_FIELDS.map((field) => [
+    field,
+    optionalText(MAX_STATEMENT_TEXT_LENGTH, `النص يجب ألا يزيد عن ${MAX_STATEMENT_TEXT_LENGTH} حرف`),
+  ])
 ) as Record<StatementTextField, ReturnType<typeof optionalText>>;
 
 /** A valid typed amount as a number (null when empty or invalid). */

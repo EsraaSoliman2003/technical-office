@@ -42,6 +42,7 @@ function printColumns(statuses: OptionList, installments: OptionList): PrintColu
   return [
     { header: "رقم العقد", cell: (row) => <LtrText value={row.contractNumber} /> },
     { header: "بيان العقد", cell: (row) => row.contractName, multiline: true },
+    { header: "القيمة التعاقدية", cell: (row) => money(row.contractValue) },
     { header: "قيمة المستخلص", cell: (row) => money(row.amount) },
     { header: "صافي الصرف", cell: (row) => money(row.netPayment) },
     { header: "موقف المستخلص", cell: (row) => statuses.nameOf(row.status) ?? row.status },
@@ -49,6 +50,7 @@ function printColumns(statuses: OptionList, installments: OptionList): PrintColu
       header: "دفعة",
       cell: (row) => (row.installment ? (installments.nameOf(row.installment) ?? row.installment) : "—"),
     },
+    { header: "المختص", cell: (row) => row.specialist ?? "—" },
     { header: "تاريخ الصرف", cell: (row) => <span dir="ltr">{formatDateOnly(row.paymentDate)}</span> },
     {
       header: "النسبة المؤوية للصرف",
@@ -109,6 +111,12 @@ function StatementsPageContent() {
     cell: (item) => <NotesCell value={item.contractName} />,
   },
   {
+    key: "contractValue",
+    header: "القيمة التعاقدية",
+    className: "whitespace-nowrap text-foreground",
+    cell: (item) => <AmountText value={item.contractValue} />,
+  },
+  {
     key: "amount",
     header: "قيمة المستخلص",
     className: "whitespace-nowrap text-foreground",
@@ -132,6 +140,12 @@ function StatementsPageContent() {
     header: "دفعة",
     className: "whitespace-nowrap text-muted-foreground",
     cell: (item) => (item.installment ? (installments.nameOf(item.installment) ?? item.installment) : "—"),
+  },
+  {
+    key: "specialist",
+    header: "المختص",
+    className: "text-foreground",
+    cell: (item) => item.specialist ?? "—",
   },
   {
     key: "paymentDate",
