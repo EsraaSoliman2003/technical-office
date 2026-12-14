@@ -7,7 +7,7 @@ import { useDelegationMetaLists } from "./useDelegationLists";
 
 export function DelegationDetails({ id }: { id: string }) {
   const { currentData: delegation, isError } = useGetDelegationQuery(id);
-  const { statuses, materialTypes } = useDelegationMetaLists();
+  const { statuses } = useDelegationMetaLists();
 
   return (
     <FormSection title="بيانات التفويض">
@@ -17,10 +17,9 @@ export function DelegationDetails({ id }: { id: string }) {
             ["رقم التفويض", <LtrText key="number" value={delegation.delegationNumber} />],
             ["تاريخ التفويض", <DateOnlyText key="date" value={delegation.delegationDate} />],
             ["اسم المشروع", delegation.projectName],
-            ["كود المشروع", <LtrText key="code" value={delegation.projectCode} />],
             ["المنطقة أو القطاع", delegation.projectItem],
             ["رقم أمر التوريد", <LtrText key="contract" value={delegation.contractNumber} />],
-            ["نوع الخامة", materialTypes.nameOf(delegation.materialType)],
+            ["نوع الخامة", delegation.materialName],
             ["موقف التفويض", statuses.nameOf(delegation.status) ?? delegation.status],
             ["المصنع", delegation.factoryName],
             ["شركة النقل", delegation.transportCompanyName],

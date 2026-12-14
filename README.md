@@ -86,7 +86,7 @@ src/
     daily-summary/     التمام اليومي dashboard (the home page): the contracts list's counters per section (one request): each contract tile shows the count and the money value (قيمة العقد / قيمة السلفة / قيمة المستخلص) and each contract section header shows إجمالي العدد and إجمالي القيمة; links to filtered lists
     minutes/           المحاضر screen: project + date-range filters, long wrapping subject, print, attachments
     letters/           الجوابات screen: follow-up / commitment counters, toolbar + column filters, prints (الالتزام by project)
-    delegations/       تفاويض screen: contracts per project in the form, column filters, total quantity, print
+    delegations/       تفاويض screen: contracts per project in the form, نوع الخامة from the materials table (/data/materials), column filters, total quantity, print (no كود المشروع)
     transport-companies/ شركات النقل screen: name + نوع الخامة (a material), filters by both
     statements/        المستخلصات screen + the statement dialog (also opened from a contract) and the contract section
   lib/                 axios, runtime config, session, theme, lookups list
