@@ -88,7 +88,7 @@ src/
     letters/           الجوابات screen: follow-up / commitment counters, toolbar + column filters, prints (الالتزام by project)
     delegations/       تفاويض screen: contracts per project in the form, نوع الخامة from the materials table (/data/materials), column filters, total quantity, print (no كود المشروع)
     transport-companies/ شركات النقل screen: name + نوع الخامة (a material), filters by both
-    statements/        المستخلصات screen + the statement dialog (also opened from a contract) and the contract section
+    statements/        المستخلصات screen + the statement dialog (also opened from a contract) and the contract section; the table shows القيمة التعاقدية (contractValue) and المختص (specialist, which replaced الرتبة + الضابط)
   lib/                 axios, runtime config, session, theme, lookups list
   rtk/                 store, base API (api.ts), endpoints/, slices/
   types/               API types (auth, lookups, paged results)

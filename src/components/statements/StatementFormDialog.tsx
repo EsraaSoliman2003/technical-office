@@ -429,16 +429,13 @@ export default function StatementFormDialog({
               emptyLabel="بدون"
               error={errors.installment?.message}
             />
-            {(["officerRank", "officerName"] as const).map((field) => (
-              <Input
-                key={field}
-                label={STATEMENT_TEXT_LABELS[field]}
-                autoComplete="off"
-                readOnly={saving}
-                error={errors[field]?.message}
-                {...form.register(field)}
-              />
-            ))}
+            <Input
+              label={STATEMENT_TEXT_LABELS.specialist}
+              autoComplete="off"
+              readOnly={saving}
+              error={errors.specialist?.message}
+              {...form.register("specialist")}
+            />
           </div>
         </FormSection>
 

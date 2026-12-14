@@ -11,8 +11,7 @@ export const STATEMENT_DATE_LABELS: Record<StatementDateField, string> = {
 };
 
 export const STATEMENT_TEXT_LABELS: Record<StatementTextField, string> = {
-  officerRank: "الرتبة",
-  officerName: "الضابط",
+  specialist: "المختص",
   insuranceStatus: "موقف التامينات",
   centralLetter: "جواب مركزية",
   coding: "التكويد",
