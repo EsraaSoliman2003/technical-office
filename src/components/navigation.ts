@@ -1,6 +1,7 @@
 import {
   Banknote,
   Boxes,
+  Briefcase,
   Building2,
   CalendarCheck,
   ClipboardList,
@@ -37,7 +38,7 @@ export const NAV_ITEMS: NavItem[] = [
   { title: "الجهات", icon: Landmark, href: "/data/agencies/" },
   { title: "القطاعات", icon: Network, href: "/data/sectors/" },
   { title: "الشركات", icon: Building2, href: "/data/companies/" },
-  { title: "المشاريع", icon: Building2, href: "/data/projects/" },
+  { title: "المشاريع", icon: Briefcase, href: "/data/projects/" },
   { title: "الخامات", icon: Boxes, children: MATERIAL_ITEMS },
   { title: "العقود / أوامر التوريد", icon: FileSignature, href: "/contracts/" },
   { title: "السلف", icon: Banknote, href: "/advances/" },

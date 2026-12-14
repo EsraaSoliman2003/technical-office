@@ -1,23 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { skipToken } from "@reduxjs/toolkit/query";
+import { useState } from "react";
 import { CategoryAttachmentButtons } from "@/components/attachments/categories";
-import CompanyAttachmentsDialog from "@/components/companies/CompanyAttachmentsDialog";
-import { AttachmentCountButton, LtrText } from "@/components/list/cells";
 import { columnFilterOptions, columnFilters, type ColumnFilterSpec } from "@/components/list/columnFilters";
 import { auditColumns } from "@/components/list/columns";
 import { useCanWrite } from "@/components/list/formHelpers";
 import ListPage, { ListSuspense } from "@/components/list/ListPage";
 import type { ListColumn } from "@/components/list/ListTable";
 import { useListState, type ListStateOptions } from "@/components/list/useListState";
-import { useOptionList, waitingForOptions, type OptionList } from "@/components/options/useOptionList";
+import type { OptionList } from "@/components/options/useOptionList";
 import { Badge } from "@/components/ui";
 import { formatAmount, formatDateOnly } from "@/lib/numbers";
 import { isProjectStatus, PROJECT_STATUS_BADGES, PROJECT_STATUS_LABELS, PROJECT_STATUSES } from "@/lib/projectStatus";
-import { useCompanyOptionsQuery } from "@/rtk/endpoints/companyApi";
 import { useListProjectsQuery, useRemoveProjectMutation } from "@/rtk/endpoints/projectApi";
-import type { CompanyListItemDto } from "@/types/company";
 import type { ProjectAttachmentCategory, ProjectListItemDto, ProjectMaterialDto, ProjectSortBy } from "@/types/project";
 import { PROJECT_ATTACHMENT_CATEGORIES, PROJECT_ATTACHMENT_LABELS } from "./attachmentCategories";
 import ProjectAttachmentsDialog from "./ProjectAttachmentsDialog";
@@ -33,12 +28,8 @@ const STATUS_LIST: OptionList = {
 };
 
 /** The column-header filters (sent to the server, so they cover every page of the list). */
-const filterSpecs = (companies: OptionList): ColumnFilterSpec[] => [
-  { kind: "text", key: "name", label: "المشروع" },
-  { kind: "values", key: "companyId", label: "الشركة", list: companies },
-  { kind: "text", key: "companyCommercialRegister", label: "السجل التجاري", ltr: true },
-  { kind: "text", key: "companyMobile", label: "الموبايل", ltr: true },
-  { kind: "text", key: "delegationNumber", label: "التفويض", ltr: true },
+const FILTERS: ColumnFilterSpec[] = [
+  { kind: "text", key: "name", label: "اسم المشروع" },
   {
     kind: "range",
     key: "allocatedAmount",
@@ -76,7 +67,6 @@ const filterSpecs = (companies: OptionList): ColumnFilterSpec[] => [
 
 const SORT_COLUMNS: readonly ProjectSortBy[] = [
   "name",
-  "companyName",
   "allocatedAmount",
   "progressPercent",
   "startDate",
@@ -84,6 +74,15 @@ const SORT_COLUMNS: readonly ProjectSortBy[] = [
   "createdAt",
   "updatedAt",
 ];
+
+const LIST_OPTIONS: ListStateOptions<ProjectSortBy> = {
+  pageSize: 20,
+  sortColumns: SORT_COLUMNS,
+  defaultSortBy: "createdAt",
+  defaultSortDir: "desc",
+  ascendingFirst: ["name"],
+  ...columnFilterOptions(FILTERS),
+};
 
 const MAX_VISIBLE_MATERIALS = 3;
 
@@ -139,105 +138,25 @@ function ProgressCell({ value }: { value: number }) {
   );
 }
 
-/** The company of a row, as the company attachments viewer takes it. */
-function companyOf(item: ProjectListItemDto): CompanyListItemDto | null {
-  if (!item.companyId) return null;
-  return {
-    id: item.companyId,
-    name: item.companyName ?? "",
-    commercialRegister: item.companyCommercialRegister,
-    mobile: item.companyMobile,
-    attachmentCount: item.companyAttachmentCount,
-    createdAt: item.createdAt,
-    createdByName: null,
-    updatedAt: null,
-    updatedByName: null,
-  };
-}
-
 function ProjectsPageContent() {
   const canWrite = useCanWrite();
-  const companies = useOptionList(useCompanyOptionsQuery());
-  const specs = useMemo(() => filterSpecs(companies), [companies]);
-  // Unknown ids in the URL are dropped once the option lists are loaded.
-  const listOptions = useMemo<ListStateOptions<ProjectSortBy>>(
-    () => ({
-      pageSize: 20,
-      sortColumns: SORT_COLUMNS,
-      defaultSortBy: "createdAt",
-      defaultSortDir: "desc",
-      ascendingFirst: ["name", "companyName"],
-      ...columnFilterOptions(specs),
-    }),
-    [specs]
-  );
-  const list = useListState(listOptions);
-  const filters = columnFilters(list, specs);
-  const waiting = waitingForOptions(filters.waiting);
-  const listQuery = useListProjectsQuery(waiting ? skipToken : { ...list.params, ...filters.params });
-  // Show the loading skeleton while waiting.
-  const query = { ...listQuery, isFetching: listQuery.isFetching || waiting };
+  const list = useListState(LIST_OPTIONS);
+  const filters = columnFilters(list, FILTERS);
+  const query = useListProjectsQuery({ ...list.params, ...filters.params });
   const [removeProject] = useRemoveProjectMutation();
   const [dialog, setDialog] = useState<DialogState>(null);
   const [viewing, setViewing] = useState<ViewingState>(null);
-  const [viewingCompany, setViewingCompany] = useState<CompanyListItemDto | null>(null);
   const { header } = filters;
 
   // Not memoized by hand: the React Compiler does it (the header controls change with the URL).
   const columns: ListColumn<ProjectListItemDto, ProjectSortBy>[] = [
       {
         key: "name",
-        header: "المشروع",
+        header: "اسم المشروع",
         headerControl: header("name"),
         sortKey: "name",
         className: "font-semibold text-foreground",
         cell: (item) => item.name,
-      },
-      {
-        key: "companyName",
-        header: "الشركة",
-        headerControl: header("companyId"),
-        sortKey: "companyName",
-        className: "min-w-40 text-foreground",
-        cell: (item) => item.companyName || "—",
-      },
-      {
-        key: "companyCommercialRegister",
-        header: "السجل التجاري",
-        headerControl: header("companyCommercialRegister"),
-        className: "whitespace-nowrap text-muted-foreground",
-        cell: (item) => <LtrText value={item.companyCommercialRegister} />,
-      },
-      {
-        key: "companyMobile",
-        header: "الموبايل",
-        headerControl: header("companyMobile"),
-        className: "whitespace-nowrap text-muted-foreground",
-        cell: (item) => <LtrText value={item.companyMobile} />,
-      },
-      {
-        key: "companyAttachments",
-        header: "مرفقات الشركة",
-        className: "py-1.5 whitespace-nowrap text-muted-foreground",
-        cell: (item) => {
-          const company = companyOf(item);
-          return company ? (
-            <AttachmentCountButton
-              count={company.attachmentCount}
-              label={`عرض مرفقات الشركة ${company.name}`}
-              onClick={() => setViewingCompany(company)}
-            />
-          ) : (
-            "—"
-          );
-        },
-      },
-      {
-        key: "delegationNumber",
-        header: "التفويض",
-        headerControl: header("delegationNumber"),
-        className: "whitespace-nowrap text-foreground",
-        cell: (item) => <LtrText value={item.delegationNumber} />,
       },
       {
         key: "allocatedAmount",
@@ -319,12 +238,12 @@ function ProjectsPageContent() {
 
   return (
     <ListPage
-      title="المشاريع والشركات"
+      title="المشاريع"
       list={list}
       query={query}
       columns={columns}
       itemLabel={(item) => item.name}
-      minWidthClassName="min-w-[2400px]"
+      minWidthClassName="min-w-[1800px]"
       canWrite={canWrite}
       onAdd={() => setDialog({ mode: "create" })}
       onEdit={(item) => setDialog({ mode: "edit", item })}
@@ -336,13 +255,6 @@ function ProjectsPageContent() {
           project={dialog.mode === "edit" ? dialog.item : undefined}
           onClose={() => setDialog(null)}
           onCreated={list.showNewest}
-        />
-      )}
-      {viewingCompany && (
-        <CompanyAttachmentsDialog
-          company={viewingCompany}
-          canWrite={canWrite}
-          onClose={() => setViewingCompany(null)}
         />
       )}
       {viewing && (
@@ -358,8 +270,8 @@ function ProjectsPageContent() {
 }
 
 /**
- * المشاريع والشركات (/data/projects): a project with its company and التفويض per row; column filters; add/edit the
- * project and its company in one form (materials, attachments per category, the company attachments).
+ * المشاريع (/data/projects): column filters and sort, add/edit/delete, الخامات and the attachments per category.
+ * The companies have their own page (/data/companies).
  */
 export default function ProjectsPage() {
   return (
