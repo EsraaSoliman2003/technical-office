@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { CONTRACT_DATE_FIELDS, CONTRACT_VALUE_FIELDS } from "@/types/contract";
 import { codeText, dateText, notesText } from "./codeText";
-import { optionalDecimalText } from "./decimalText";
+import { decimalText, optionalDecimalText } from "./decimalText";
 
 export const MAX_CONTRACT_NAME_LENGTH = 500;
+/** خامات العقد: at most 50 lines (server limit). */
+export const MAX_CONTRACT_MATERIALS = 50;
 
 const dates = Object.fromEntries(CONTRACT_DATE_FIELDS.map((field) => [field, dateText])) as Record<
   (typeof CONTRACT_DATE_FIELDS)[number],
@@ -32,6 +34,25 @@ export const getContractSchema = () => {
     ...values,
     /** قيمة السلفة: optional, ≥ 0, 2 decimals. */
     advanceValue: optionalDecimalText(2),
+    /** خامات العقد: a material (once) and its سعر الوحدة (required, ≥ 0, 2 decimals). */
+    materials: z
+      .array(
+        z.object({
+          materialId: z.string().min(1, { message: "اختر الخامة" }),
+          unitPrice: decimalText("سعر الوحدة مطلوب"),
+        })
+      )
+      .max(MAX_CONTRACT_MATERIALS, { message: `لا يمكن إضافة أكثر من ${MAX_CONTRACT_MATERIALS} خامة` })
+      .superRefine((rows, ctx) => {
+        const seen = new Set<string>();
+        rows.forEach((row, index) => {
+          if (!row.materialId) return;
+          if (seen.has(row.materialId)) {
+            ctx.addIssue({ code: "custom", path: [index, "materialId"], message: "هذه الخامة مضافة من قبل" });
+          }
+          seen.add(row.materialId);
+        });
+      }),
   });
 };
 

@@ -1,10 +1,10 @@
 "use client";
 
-import { useId, useRef, useState, type RefObject } from "react";
-import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { skipToken } from "@reduxjs/toolkit/query";
-import { AlertTriangle, Plus, X } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { AttachmentUploadField } from "@/components/attachments/AttachmentUploadField";
 import { SavedAttachments } from "@/components/attachments/SavedAttachments";
@@ -18,6 +18,7 @@ import { useListFallbackFocus } from "@/components/list/ListPage";
 import { Badge, Button, Input, Modal, Textarea } from "@/components/ui";
 import { uploadAttachments } from "@/lib/attachmentTransfer";
 import { checkDecimal, formatAmount, formatQuantity, parseDecimal } from "@/lib/numbers";
+import { useGetContractQuery } from "@/rtk/endpoints/contractApi";
 import {
   statementApi,
   statementAttachmentsUrl,
@@ -30,25 +31,24 @@ import {
 import { useAppDispatch } from "@/rtk/hooks";
 import {
   STATEMENT_DATE_FIELDS,
-  STATEMENT_MATERIAL_INPUT_FIELDS,
   STATEMENT_TEXT_FIELDS,
   type SaveStatementRequest,
   type StatementDateField,
   type StatementItem,
-  type StatementMaterialInputField,
+  type StatementLegacyMaterial,
+  type StatementMaterialLine,
   type StatementTextField,
 } from "@/types/statement";
 import { getFailureMessage, isApiFailure, NO_PERMISSION_MESSAGE, type ApiFailure } from "@/utils/apiFailure";
 import { MAX_NOTES_LENGTH } from "@/validation/codeText";
 import {
   getStatementSchema,
-  MAX_STATEMENT_MATERIAL_NAME,
-  MAX_STATEMENT_OTHER_MATERIALS,
   type StatementFormValues,
   type StatementSchemaType,
 } from "@/validation/statementSchema";
 import { paymentPercentOf, STATEMENT_DATE_LABELS, STATEMENT_TEXT_LABELS } from "./labels";
 import { amountFromCents, materialCents, netPaymentCents } from "./materialPricing";
+import { StatementMaterialsField, type StatementMaterialChoice } from "./StatementMaterialsField";
 import { useStatementLists } from "./useStatementLists";
 
 type StatementFormDialogProps = {
@@ -70,8 +70,7 @@ const FORM_FIELDS = [
   "installment",
   "notes",
   ...STATEMENT_DATE_FIELDS,
-  ...STATEMENT_MATERIAL_INPUT_FIELDS,
-  "otherMaterials",
+  "materials",
   ...STATEMENT_TEXT_FIELDS,
 ] as const;
 
@@ -92,16 +91,11 @@ function toRequest(values: StatementSchemaType): SaveStatementRequest {
     executionPercent: parseDecimal(values.executionPercent),
     installment: orNull(values.installment),
     notes: orNull(values.notes),
-    otherMaterials: values.otherMaterials.map(({ name, quantity, unitPrice }) => ({
-      name, quantity: parseDecimal(quantity)!, unitPrice: parseDecimal(unitPrice)!,
-    })),
+    materials: values.materials.map(({ materialId, quantity }) => ({ materialId, quantity: parseDecimal(quantity)! })),
     ...(Object.fromEntries(STATEMENT_DATE_FIELDS.map((field) => [field, orNull(values[field])])) as Record<
       StatementDateField,
       string | null
     >),
-    ...(Object.fromEntries(
-      STATEMENT_MATERIAL_INPUT_FIELDS.map((field) => [field, parseDecimal(values[field])])
-    ) as Record<StatementMaterialInputField, number | null>),
     ...(Object.fromEntries(STATEMENT_TEXT_FIELDS.map((field) => [field, orNull(values[field])])) as Record<
       StatementTextField,
       string | null
@@ -116,14 +110,10 @@ function savedRequestOf(statement: StatementItem): SaveStatementRequest {
     executionPercent: statement.executionPercent,
     installment: statement.installment,
     notes: statement.notes,
-    otherMaterials: (statement.otherMaterials ?? []).map(({ name, quantity, unitPrice }) => ({ name, quantity, unitPrice })),
+    materials: (statement.materials ?? []).map(({ materialId, quantity }) => ({ materialId, quantity })),
     ...(Object.fromEntries(STATEMENT_DATE_FIELDS.map((field) => [field, statement[field]])) as Record<
       StatementDateField,
       string | null
-    >),
-    ...(Object.fromEntries(STATEMENT_MATERIAL_INPUT_FIELDS.map((field) => [field, statement[field]])) as Record<
-      StatementMaterialInputField,
-      number | null
     >),
     ...(Object.fromEntries(STATEMENT_TEXT_FIELDS.map((field) => [field, statement[field]])) as Record<
       StatementTextField,
@@ -139,19 +129,14 @@ function defaultValuesOf(statement: StatementItem | undefined, contractId: strin
     executionPercent: amountText(statement?.executionPercent),
     installment: statement?.installment ?? "",
     notes: statement?.notes ?? "",
-    otherMaterials: (statement?.otherMaterials ?? []).map(({ name, quantity, unitPrice }) => ({
-      name, quantity: formatQuantity(quantity), unitPrice: formatAmount(unitPrice),
+    materials: (statement?.materials ?? []).map(({ materialId, quantity }) => ({
+      materialId,
+      quantity: formatQuantity(quantity),
     })),
     ...(Object.fromEntries(STATEMENT_DATE_FIELDS.map((field) => [field, statement?.[field] ?? ""])) as Record<
       StatementDateField,
       string
     >),
-    ...(Object.fromEntries(
-      STATEMENT_MATERIAL_INPUT_FIELDS.map((field) => {
-        const value = statement?.[field];
-        return [field, value == null ? "" : field.endsWith("Quantity") ? formatQuantity(value) : formatAmount(value)];
-      })
-    ) as Record<StatementMaterialInputField, string>),
     ...(Object.fromEntries(STATEMENT_TEXT_FIELDS.map((field) => [field, statement?.[field] ?? ""])) as Record<
       StatementTextField,
       string
@@ -159,12 +144,17 @@ function defaultValuesOf(statement: StatementItem | undefined, contractId: strin
   };
 }
 
-function legacyMaterialValues(statement?: StatementItem) {
-  return {
-    iron: statement?.ironQuantity == null && statement?.ironUnitPrice == null ? statement?.ironValue : null,
-    cement: statement?.cementQuantity == null && statement?.cementUnitPrice == null ? statement?.cementValue : null,
-  };
-}
+/** What the server last saved: the contract, its lines (their kept prices) and the خامات سابقة. */
+type SavedMaterials = { contractId: string | null; lines: StatementMaterialLine[]; legacy: StatementLegacyMaterial[] };
+
+const savedMaterialsOf = (statement?: StatementItem): SavedMaterials => ({
+  contractId: statement?.contractId ?? null,
+  lines: statement?.materials ?? [],
+  legacy: statement?.legacyMaterials ?? [],
+});
+
+/** A price as the text materialCents reads. */
+const priceText = (value: number) => value.toFixed(2);
 
 /** The server's النسبة المؤوية للصرف, valid while the amount and contract are the saved ones. */
 type SavedPercent = { value: number | null; amount: number; contractId: string };
@@ -199,7 +189,7 @@ export default function StatementFormDialog({
   const savedRequestRef = useRef<SaveStatementRequest | null>(statement ? savedRequestOf(statement) : null);
   // موقف المستخلص and النسبة المؤوية للصرف: the saved values, then the server's after each save.
   const [status, setStatus] = useState<string | null>(statement?.status ?? null);
-  const [legacyMaterials, setLegacyMaterials] = useState(() => legacyMaterialValues(statement));
+  const [savedMaterials, setSavedMaterials] = useState(() => savedMaterialsOf(statement));
   const [savedPercent, setSavedPercent] = useState<SavedPercent | null>(
     statement ? { value: statement.paymentPercent, amount: statement.amount, contractId: statement.contractId } : null
   );
@@ -215,14 +205,36 @@ export default function StatementFormDialog({
     defaultValues: defaultValuesOf(statement, fixedContractId),
   });
   const { errors } = form.formState;
-  const [contractId, amount, ironQuantity, ironUnitPrice, cementQuantity, cementUnitPrice, notes, otherMaterials] = useWatch({
+  const [contractId, amount, notes, materialRows] = useWatch({
     control: form.control,
-    name: ["contractId", "amount", "ironQuantity", "ironUnitPrice", "cementQuantity", "cementUnitPrice", "notes", "otherMaterials"],
+    name: ["contractId", "amount", "notes", "materials"],
   });
-  const materialRows = useFieldArray({ control: form.control, name: "otherMaterials" });
 
   // ---- بيانات العقد: from the chosen contract (the edited statement's own copy until it loads) ----
   const contractInfo = useContractSummary(contractId, statement);
+
+  // ---- الخامات: picked from the contract's خامات العقد at its prices. A line the statement already has (same
+  // contract) keeps its saved price, as the server does; another contract prices every line afresh. ----
+  const contractQuery = useGetContractQuery(contractId || skipToken);
+  const materialChoices = useMemo<StatementMaterialChoice[]>(() => {
+    const keep = savedMaterials.contractId === contractId ? savedMaterials.lines : [];
+    const fromContract = (contractQuery.currentData?.materials ?? []).map((material) => ({
+      materialId: material.materialId,
+      name: material.materialName,
+      unitPrice: keep.find((line) => line.materialId === material.materialId)?.unitPrice ?? material.unitPrice,
+    }));
+    const keptOnly = keep
+      .filter((line) => !fromContract.some((choice) => choice.materialId === line.materialId))
+      .map((line) => ({ materialId: line.materialId, name: line.materialName, unitPrice: line.unitPrice }));
+    return [...fromContract, ...keptOnly];
+  }, [contractQuery.currentData, contractId, savedMaterials]);
+  // Another contract: its materials differ, so the rows are cleared.
+  const rowsContractRef = useRef(contractId);
+  useEffect(() => {
+    if (rowsContractRef.current === contractId) return;
+    rowsContractRef.current = contractId;
+    form.setValue("materials", []);
+  }, [contractId, form]);
 
   // ---- Live values ----
   const amountValue = amountOf(amount);
@@ -230,10 +242,15 @@ export default function StatementFormDialog({
     savedPercent && savedPercent.amount === amountValue && savedPercent.contractId === contractId
       ? savedPercent.value
       : paymentPercentOf(amountValue, contractInfo.value);
-  const iron = materialCents(ironQuantity, ironUnitPrice, legacyMaterials.iron);
-  const cement = materialCents(cementQuantity, cementUnitPrice, legacyMaterials.cement);
-  const otherValues = (otherMaterials ?? []).map((row) => materialCents(row.quantity, row.unitPrice));
-  const totalCents = [iron, cement, ...otherValues].reduce<bigint>((total, value) => total + (value ?? BigInt(0)), BigInt(0));
+  const lineCents = (materialRows ?? []).map((row) => {
+    const choice = materialChoices.find((item) => item.materialId === row.materialId);
+    return choice ? materialCents(row.quantity, priceText(choice.unitPrice)) : null;
+  });
+  const legacyCents = savedMaterials.legacy.map((line) => materialCents("", "", line.value));
+  const totalCents = [...lineCents, ...legacyCents].reduce<bigint>(
+    (total, value) => total + (value ?? BigInt(0)),
+    BigInt(0)
+  );
   const materialsTotal = amountFromCents(totalCents);
   const netPayment = amountFromCents(netPaymentCents(amount, totalCents));
 
@@ -254,8 +271,8 @@ export default function StatementFormDialog({
         : undefined;
       if (contractError) toast.error(contractError);
       const fields = fixedContractId ? FORM_FIELDS.filter((field) => field !== "contractId") : FORM_FIELDS;
-      const rowFields = materialRows.fields.flatMap((_, index) =>
-        (["name", "quantity", "unitPrice"] as const).map((field) => `otherMaterials.${index}.${field}` as const)
+      const rowFields = (materialRows ?? []).flatMap((_, index) =>
+        (["materialId", "quantity"] as const).map((field) => `materials.${index}.${field}` as const)
       );
       const fieldErrors = Object.fromEntries(
         Object.entries(failure.fieldErrors).map(([key, messages]) => [key.replace(/\[(\d+)\]/g, ".$1"), messages])
@@ -296,7 +313,7 @@ export default function StatementFormDialog({
         }
         savedRequestRef.current = request;
         setStatus(result.data.status);
-        setLegacyMaterials(legacyMaterialValues(result.data));
+        setSavedMaterials(savedMaterialsOf(result.data));
         setSavedPercent({ value: result.data.paymentPercent, amount: request.amount, contractId: request.contractId });
         if (!id) {
           id = result.data.id;
@@ -461,50 +478,29 @@ export default function StatementFormDialog({
         </FormSection>
 
         <FormSection title="الخصومات والصرف">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <DecimalField {...common} name="ironQuantity" label="كمية الحديد" decimals={3} error={errors.ironQuantity?.message} />
-            <DecimalField {...common} name="ironUnitPrice" label="سعر وحدة الحديد" decimals={2} error={errors.ironUnitPrice?.message} />
-            <ReadOnlyField label="قيمة الحديد"><AmountText value={amountFromCents(iron)} /></ReadOnlyField>
-            <DecimalField {...common} name="cementQuantity" label="كمية الأسمنت" decimals={3} error={errors.cementQuantity?.message} />
-            <DecimalField {...common} name="cementUnitPrice" label="سعر وحدة الأسمنت" decimals={2} error={errors.cementUnitPrice?.message} />
-            <ReadOnlyField label="قيمة الأسمنت"><AmountText value={amountFromCents(cement)} /></ReadOnlyField>
-          </div>
+          <StatementMaterialsField
+            form={form}
+            choices={materialChoices}
+            values={lineCents.map(amountFromCents)}
+            contractChosen={Boolean(contractId)}
+            loading={contractQuery.isFetching && !contractQuery.currentData}
+            loadError={contractQuery.isError ? "تعذر تحميل خامات العقد" : undefined}
+            disabled={saving}
+          />
 
-          {materialRows.fields.map((row, index) => {
-            const rowErrors = errors.otherMaterials?.[index];
-            return (
-              <div key={row.id} className="grid grid-cols-1 items-end gap-4 rounded-lg border border-border p-3 sm:grid-cols-2 lg:grid-cols-5">
-                <Input
-                  label="اسم الخامة"
-                  readOnly={saving}
-                  maxLength={MAX_STATEMENT_MATERIAL_NAME}
-                  error={rowErrors?.name?.message}
-                  {...form.register(`otherMaterials.${index}.name`)}
-                />
-                <DecimalField {...common} name={`otherMaterials.${index}.quantity`} label="الكمية" decimals={3} error={rowErrors?.quantity?.message} />
-                <DecimalField {...common} name={`otherMaterials.${index}.unitPrice`} label="سعر الوحدة" decimals={2} error={rowErrors?.unitPrice?.message} />
-                <ReadOnlyField label="قيمة الخامة"><AmountText value={amountFromCents(otherValues[index] ?? null)} /></ReadOnlyField>
-                <Button type="button" variant="secondary" disabled={saving} onClick={() => materialRows.remove(index)}>
-                  <X size={16} aria-hidden="true" />
-                  إزالة الخامة
-                </Button>
-              </div>
-            );
-          })}
-          {(errors.otherMaterials?.message ?? errors.otherMaterials?.root?.message) && (
-            <p role="alert" className="text-sm text-danger">
-              {errors.otherMaterials?.message ?? errors.otherMaterials?.root?.message}
-            </p>
+          {savedMaterials.legacy.length > 0 && (
+            <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface-muted/40 p-3">
+              <p className="text-xs font-semibold text-muted-foreground">خامات سابقة (محفوظة قبل خامات العقد، تُحسب في الإجمالي)</p>
+              <ul className="flex flex-col gap-1 text-sm">
+                {savedMaterials.legacy.map((line, index) => (
+                  <li key={index} className="flex items-center justify-between gap-2">
+                    <span>{line.name}</span>
+                    <AmountText value={line.value} />
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={saving || materialRows.fields.length >= MAX_STATEMENT_OTHER_MATERIALS}
-            onClick={() => materialRows.append({ name: "", quantity: "", unitPrice: "" })}
-          >
-            <Plus size={16} aria-hidden="true" />
-            إضافة خامة
-          </Button>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <ReadOnlyField label="إجمالي الخامات">

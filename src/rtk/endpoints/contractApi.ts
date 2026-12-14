@@ -23,8 +23,8 @@ const itemTag = (id: string) => ({ type: "Contract" as const, id });
 const papersTag = (contractId: string) => ({ type: "ContractPaper" as const, id: contractId });
 /** Saving / deleting a paper changes the papers and the contract's paper counts (list and detail). */
 const paperChangeTags = (contractId: string) => [papersTag(contractId), listTag, itemTag(contractId)];
-/** Rows show project, company and project-type names: refetch when one of those is renamed. */
-const nameTags = [projectListTag, companyListTag, lookupChangedTag("project-types")];
+/** Rows show project, company, project-type and (خامات العقد) material names: refetch when one is renamed. */
+const nameTags = [projectListTag, companyListTag, lookupChangedTag("project-types"), lookupChangedTag("materials")];
 
 /** العقود (`/api/contracts`): list with totals and status counts, export, meta, CRUD, attachments per category. */
 export const contractApi = api

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { skipToken } from "@reduxjs/toolkit/query";
@@ -26,6 +26,7 @@ import {
   useRemoveContractAttachmentMutation,
   useUpdateContractMutation,
 } from "@/rtk/endpoints/contractApi";
+import { useMaterialOptionsQuery } from "@/rtk/endpoints/projectApi";
 import { useAppDispatch } from "@/rtk/hooks";
 import type { AdvanceSheetItem } from "@/types/advanceSheet";
 import {
@@ -34,6 +35,7 @@ import {
   type ContractAttachmentCategory,
   type ContractFilters,
   type ContractItem,
+  type ContractMaterial,
   type ContractValueField,
   type SaveContractRequest,
 } from "@/types/contract";
@@ -53,6 +55,7 @@ import {
   LAST_STAGE_VALUE_LABEL,
   contractValueOf,
 } from "./labels";
+import { ContractMaterialsField } from "./ContractMaterialsField";
 import ContractPapersSection from "./ContractPapersSection";
 import { useContractLists } from "./useContractLists";
 
@@ -86,6 +89,12 @@ const FORM_FIELDS = [
 
 const orNull = (value: string) => value || null;
 
+const materialsRequestOf = (materials: ContractMaterial[]) =>
+  materials.map(({ materialId, unitPrice }) => ({ materialId, unitPrice }));
+
+const materialsFormOf = (materials: ContractMaterial[]) =>
+  materials.map(({ materialId, unitPrice }) => ({ materialId, unitPrice: formatAmount(unitPrice) }));
+
 function toRequest(values: ContractSchemaType): SaveContractRequest {
   return {
     contractNumber: values.contractNumber,
@@ -103,10 +112,12 @@ function toRequest(values: ContractSchemaType): SaveContractRequest {
       SaveContractRequest,
       AmountFieldName
     >),
+    materials: values.materials.map((row) => ({ materialId: row.materialId, unitPrice: parseDecimal(row.unitPrice) ?? 0 })),
   };
 }
 
-function savedRequestOf(contract: ContractItem): SaveContractRequest {
+/** The saved request; `materials` is filled once the contract's details (خامات العقد) have loaded. */
+function savedRequestOf(contract: ContractItem, materials: ContractMaterial[] = []): SaveContractRequest {
   return {
     contractNumber: contract.contractNumber,
     name: contract.name,
@@ -123,6 +134,7 @@ function savedRequestOf(contract: ContractItem): SaveContractRequest {
       SaveContractRequest,
       AmountFieldName
     >),
+    materials: materialsRequestOf(materials),
   };
 }
 
@@ -148,6 +160,7 @@ function defaultValuesOf(
         return [field, value === null || value === undefined ? "" : formatAmount(value)];
       })
     ) as Pick<ContractFormValues, AmountFieldName>),
+    materials: [], // an edited contract's rows come with its details (not in the list item)
   };
 }
 
@@ -197,6 +210,28 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
     defaultValues: defaultValuesOf(contract, prefill),
   });
   const { errors } = form.formState;
+
+  // ---- خامات العقد: an edited contract's rows come with its details; saving waits for them (else they'd be wiped) ----
+  const materialOptionsQuery = useMaterialOptionsQuery();
+  const materialsReady = contract === undefined || details !== undefined;
+  const materialsLoadedRef = useRef(contract === undefined);
+  useEffect(() => {
+    if (materialsLoadedRef.current || !details || !contract) return;
+    materialsLoadedRef.current = true;
+    form.setValue("materials", materialsFormOf(details.materials));
+    savedRequestRef.current = savedRequestOf(contract, details.materials);
+  }, [details, contract, form]);
+  // Options + the contract's own materials (so names show before the options have loaded, or after a delete).
+  const materialOptions = useMemo(() => {
+    const list = [...(materialOptionsQuery.currentData ?? [])];
+    for (const material of details?.materials ?? []) {
+      if (!list.some((option) => option.id === material.materialId)) {
+        list.push({ id: material.materialId, name: material.materialName });
+      }
+    }
+    return list;
+  }, [materialOptionsQuery.currentData, details]);
+
   const [name, notes, battalionValue, managementValue, authorityValue] = useWatch({
     control: form.control,
     name: ["name", "notes", "battalionValue", "managementValue", "authorityValue"],
@@ -235,9 +270,22 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
   const showSaveError = (failure: ApiFailure | undefined) => {
     // 409: "رقم العقد مسجل من قبل" under رقم العقد.
     if (failure && (failure.status === 400 || failure.status === 409)) {
-      const shown = applyServerFieldErrors(failure, FORM_FIELDS, (field, message, focus) =>
+      let shown = applyServerFieldErrors(failure, FORM_FIELDS, (field, message, focus) =>
         form.setError(field, { type: "server", message }, { shouldFocus: focus })
       );
+      // خامات العقد: the list-level message, then each row's (materials[i].materialId / unitPrice).
+      for (const [key, messages] of Object.entries(failure.fieldErrors)) {
+        if (/^materials$/i.test(key)) {
+          form.setError("materials", { type: "server", message: messages.join(" ") });
+          shown = true;
+          continue;
+        }
+        const row = /^materials\[(\d+)\]\.(materialId|unitPrice)$/i.exec(key);
+        if (!row) continue;
+        const field = row[2].toLowerCase() === "unitprice" ? ("unitPrice" as const) : ("materialId" as const);
+        form.setError(`materials.${Number(row[1])}.${field}`, { type: "server", message: messages.join(" ") });
+        shown = true;
+      }
       if (shown) return;
     }
     toast.error(failure?.status === 403 ? NO_PERMISSION_MESSAGE : getFailureMessage(failure));
@@ -245,6 +293,10 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
 
   const onSubmit = async (values: ContractSchemaType) => {
     if (savingRef.current) return;
+    if (!materialsReady) {
+      toast.error("جاري تحميل خامات العقد، أعد المحاولة بعد لحظات");
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     setUploadError(null);
@@ -453,16 +505,6 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
                       error={errors[field]?.message}
                     />
                   ))}
-                  {(["ironRate", "cementRate"] as const).map((field) => (
-                    <DecimalField
-                      key={field}
-                      {...common}
-                      name={field}
-                      label={CONTRACT_VALUE_LABELS[field]}
-                      decimals={2}
-                      error={errors[field]?.message}
-                    />
-                  ))}
                   <ReadOnlyField label={LAST_STAGE_VALUE_LABEL}>
                     <span dir="ltr" className="font-bold text-foreground tabular-nums">
                       {previewValue === null ? "—" : formatAmount(previewValue)}
@@ -472,6 +514,13 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
                 <p className="text-xs text-muted-foreground">
                   قيمة آخر موقف للعقد = قيمة الهيئة، وإلا قيمة الادارة، وإلا قيمة الكتيبة. قيمة العقد تُدخل يدويًا.
                 </p>
+                <ContractMaterialsField
+                  form={form}
+                  options={materialOptions}
+                  loading={materialOptionsQuery.isLoading || !materialsReady}
+                  loadError={materialOptionsQuery.isError ? "تعذر تحميل قائمة الخامات" : undefined}
+                  disabled={saving || !materialsReady}
+                />
               </Section>
             </div>
 
