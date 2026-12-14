@@ -15,13 +15,14 @@ import { projectListTag } from "./projectApi";
 const RESOURCE = "delegations";
 const listTag = { type: "Delegation" as const, id: "LIST" };
 const itemTag = (id: string) => ({ type: "Delegation" as const, id });
-/** Rows show project, contract, factory and transport company names: refetch when one of those changes. */
+/** Rows show project, contract, material, factory and transport company names: refetch when one of those changes. */
 const nameTags = [
   projectListTag,
   { type: "Contract" as const, id: "LIST" },
   { type: "CompanyMaterial" as const, id: "LIST" },
   lookupChangedTag("factories"),
   lookupChangedTag("transport-companies"),
+  lookupChangedTag("materials"),
 ];
 
 /** تفاويض (`/api/delegations`): list with the total quantity, export, meta, CRUD. */

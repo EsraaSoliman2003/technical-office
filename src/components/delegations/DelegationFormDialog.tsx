@@ -31,10 +31,9 @@ type DelegationFormDialogProps = {
 
 const FORM_FIELDS = [
   "projectId",
-  "projectCode",
   "projectItem",
   "delegationDate",
-  "materialType",
+  "materialId",
   "contractId",
   "delegationNumber",
   "quantity",
@@ -47,10 +46,9 @@ const FORM_FIELDS = [
 function toRequest(values: DelegationSchemaType): SaveDelegationRequest {
   return {
     projectId: values.projectId,
-    projectCode: values.projectCode || null,
     projectItem: values.projectItem || null,
     delegationDate: values.delegationDate || null,
-    materialType: values.materialType || null,
+    materialId: values.materialId || null,
     contractId: values.contractId,
     delegationNumber: values.delegationNumber,
     quantity: parseDecimal(values.quantity) ?? 0,
@@ -82,10 +80,9 @@ export default function DelegationFormDialog({
     resolver: zodResolver(getDelegationSchema()),
     defaultValues: {
       projectId: item?.projectId ?? prefillProjectId ?? "",
-      projectCode: item?.projectCode ?? "",
       projectItem: item?.projectItem ?? "",
       delegationDate: item?.delegationDate ?? "",
-      materialType: item?.materialType ?? "",
+      materialId: item?.materialId ?? "",
       contractId: item?.contractId ?? "",
       delegationNumber: item?.delegationNumber ?? "",
       quantity: item ? formatQuantity(item.quantity) : "",
@@ -170,14 +167,6 @@ export default function DelegationFormDialog({
         }}
         className="grid grid-cols-1 gap-4 sm:grid-cols-2"
       >
-        <Input
-          label="كود المشروع"
-          dir="ltr"
-          autoComplete="off"
-          readOnly={saving}
-          error={errors.projectCode?.message}
-          {...form.register("projectCode")}
-        />
         <ComboboxField
           {...common}
           name="projectId"
@@ -221,13 +210,12 @@ export default function DelegationFormDialog({
           {...form.register("delegationNumber")}
         />
         <DateField {...common} name="delegationDate" label="تاريخ التفويض" error={errors.delegationDate?.message} />
-        <SelectField
+        <ComboboxField
           {...common}
-          name="materialType"
+          name="materialId"
           label="نوع الخامة"
-          list={lists.materialTypes}
-          emptyLabel="اختر"
-          error={errors.materialType?.message}
+          list={lists.materials}
+          error={errors.materialId?.message}
         />
         <QuantityField {...common} name="quantity" label="كمية التفويض" error={errors.quantity?.message} />
         <ComboboxField

@@ -4,8 +4,6 @@ import type { AuditFields, ColumnFilterParams, ListParams, PagedResult } from ".
  * موقف التفويض (exact names; the Arabic labels come from `/api/delegations/meta`). Placeholder values until the
  * client gives the real list.
  */
-export type DelegationMaterialType = "Iron" | "Cement";
-
 export type DelegationStatus = "New" | "InProgress" | "Completed" | "Cancelled";
 
 /** تفاويض: one delegation of a supply order (أمر توريد). Related names still show after the record is deleted. */
@@ -13,10 +11,11 @@ export type DelegationItem = AuditFields & {
   id: string;
   projectId: string;
   projectName: string;
-  projectCode: string | null;
   projectItem: string | null;
   delegationDate: string | null;
-  materialType: DelegationMaterialType | null;
+  /** نوع الخامة: a material from the materials table (null = none); the name still shows after it is deleted. */
+  materialId: string | null;
+  materialName: string | null;
   /** رقم أمر التوريد. */
   contractId: string;
   contractNumber: string;
@@ -46,11 +45,12 @@ export type DelegationSortBy =
   | "contractNumber"
   | "delegationNumber"
   | "quantity"
-  | "status";
+  | "status"
+  | "materialName";
 
 /**
  * The column / toolbar filters (backend task 017): `projectId` / `contractId` / `factoryId` / `transportCompanyId` /
- * `status` (several), `quantityMin/Max`, `delegationNumber` / `subUnit` (contains).
+ * `materialId` / `status` (several), `quantityMin/Max`, `delegationNumber` / `subUnit` (contains).
  */
 export type DelegationListParams = ListParams<DelegationSortBy> & ColumnFilterParams;
 
@@ -63,15 +63,13 @@ export type DelegationPage = PagedResult<DelegationItem> & { totalQuantity: numb
 /** The statuses with their Arabic labels, in order. */
 export type DelegationMeta = {
   statuses: { value: DelegationStatus; label: string }[];
-  materialTypes: { value: DelegationMaterialType; label: string }[];
 };
 
 export type SaveDelegationRequest = {
   projectId: string;
-  projectCode: string | null;
   projectItem: string | null;
   delegationDate: string | null;
-  materialType: DelegationMaterialType | null;
+  materialId: string | null;
   contractId: string;
   delegationNumber: string;
   quantity: number;

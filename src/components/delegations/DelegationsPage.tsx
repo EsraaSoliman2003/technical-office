@@ -23,7 +23,7 @@ import { formatQuantity } from "@/lib/numbers";
 import { useContractOptionsQuery } from "@/rtk/endpoints/contractApi";
 import { delegationApi, useListDelegationsQuery, useRemoveDelegationMutation } from "@/rtk/endpoints/delegationApi";
 import { useLookupOptionsQuery } from "@/rtk/endpoints/lookupApi";
-import { useProjectOptionsQuery } from "@/rtk/endpoints/projectApi";
+import { useMaterialOptionsQuery, useProjectOptionsQuery } from "@/rtk/endpoints/projectApi";
 import { useAppDispatch } from "@/rtk/hooks";
 import type { DelegationItem, DelegationSortBy, DelegationStatus } from "@/types/delegation";
 import DelegationFormDialog from "./DelegationFormDialog";
@@ -36,6 +36,7 @@ const SORT_COLUMNS: readonly DelegationSortBy[] = [
   "delegationNumber",
   "quantity",
   "status",
+  "materialName",
   "createdAt",
   "updatedAt",
 ];
@@ -58,7 +59,8 @@ function DelegationsPageContent() {
   const contracts = useOptionList(useContractOptionsQuery());
   const factories = useOptionList(useLookupOptionsQuery("factories"));
   const transportCompanies = useOptionList(useLookupOptionsQuery("transport-companies"));
-  const { statuses, materialTypes } = useDelegationMetaLists();
+  const materials = useOptionList(useMaterialOptionsQuery());
+  const { statuses } = useDelegationMetaLists();
   const statusName = (status: DelegationStatus) => statuses.nameOf(status) ?? status;
 
   // The column-header filters (sent to the server, so they cover every page, the total and the print).
@@ -77,10 +79,11 @@ function DelegationsPageContent() {
       },
       { kind: "values", key: "factoryId", label: "اسم المصنع", list: factories },
       { kind: "values", key: "transportCompanyId", label: "شركة النقل", list: transportCompanies },
+      { kind: "values", key: "materialId", label: "نوع الخامة", list: materials },
       { kind: "values", key: "status", label: "موقف التفويض", list: statuses },
       { kind: "text", key: "subUnit", label: "الوحدة الفرعية" },
     ],
-    [projects, contracts, factories, transportCompanies, statuses]
+    [projects, contracts, factories, transportCompanies, materials, statuses]
   );
   // Unknown ids in the URL are dropped once the option lists are loaded.
   const listOptions = useMemo<ListStateOptions<DelegationSortBy>>(
@@ -106,12 +109,6 @@ function DelegationsPageContent() {
 
   // Not memoized by hand: the React Compiler does it (the header controls change with the URL).
   const columns: ListColumn<DelegationItem, DelegationSortBy>[] = [
-    {
-      key: "projectCode",
-      header: "كود المشروع",
-      className: "whitespace-nowrap",
-      cell: (item) => <LtrText value={item.projectCode} />,
-    },
     {
       key: "projectName",
       header: "اسم المشروع",
@@ -153,10 +150,12 @@ function DelegationsPageContent() {
       cell: (item) => <DateOnlyText value={item.delegationDate} />,
     },
     {
-      key: "materialType",
+      key: "materialName",
       header: "نوع الخامة",
+      headerControl: header("materialId"),
+      sortKey: "materialName",
       className: "whitespace-nowrap",
-      cell: (item) => materialTypes.nameOf(item.materialType) ?? "—",
+      cell: (item) => item.materialName ?? "—",
     },
     {
       key: "quantity",
@@ -214,13 +213,12 @@ function DelegationsPageContent() {
 
   // ---- طباعة / PDF: all rows for the current filters and sort → print view ----
   const printColumns: PrintColumn<DelegationItem>[] = [
-    { header: "كود المشروع", cell: (row) => <LtrText value={row.projectCode} /> },
     { header: "اسم المشروع", cell: (row) => row.projectName },
     { header: "المنطقة أو القطاع", cell: (row) => row.projectItem || "—", multiline: true },
     { header: "رقم أمر التوريد", cell: (row) => <LtrText value={row.contractNumber} /> },
     { header: "رقم التفويض", cell: (row) => <LtrText value={row.delegationNumber} /> },
     { header: "تاريخ التفويض", cell: (row) => <DateOnlyText value={row.delegationDate} /> },
-    { header: "نوع الخامة", cell: (row) => materialTypes.nameOf(row.materialType) ?? "—" },
+    { header: "نوع الخامة", cell: (row) => row.materialName ?? "—" },
     { header: "كمية التفويض", cell: (row) => <QuantityText value={row.quantity} /> },
     { header: "المنصرف من التصديق", cell: (row) => <QuantityText value={row.issuedQuantity} /> },
     { header: "الكمية المتبقية", cell: (row) => <QuantityText value={row.remainingQuantity} /> },

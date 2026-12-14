@@ -5,21 +5,20 @@ import { useLabeledList, useOptionList } from "@/components/options/useOptionLis
 import { useContractOptionsQuery } from "@/rtk/endpoints/contractApi";
 import { useDelegationMetaQuery } from "@/rtk/endpoints/delegationApi";
 import { useLookupOptionsQuery } from "@/rtk/endpoints/lookupApi";
-import { useProjectOptionsQuery } from "@/rtk/endpoints/projectApi";
+import { useMaterialOptionsQuery, useProjectOptionsQuery } from "@/rtk/endpoints/projectApi";
 import type { DelegationItem } from "@/types/delegation";
 
-/** Metadata-backed lists for delegation status and material type. */
+/** The delegation statuses with their labels (from `/api/delegations/meta`). */
 export function useDelegationMetaLists() {
   const meta = useDelegationMetaQuery();
   return {
     statuses: useLabeledList(meta.currentData?.statuses, meta.isLoading, meta.isError),
-    materialTypes: useLabeledList(meta.currentData?.materialTypes, meta.isLoading, meta.isError),
   };
 }
 
 /**
- * The dropdown lists of a delegation: projects, the chosen project's contracts (أوامر التوريد), factories, transport
- * companies and the statuses. `record`: the delegation being edited, so its own names show before the lists load.
+ * The dropdown lists of a delegation: projects, the chosen project's contracts (أوامر التوريد), materials (نوع الخامة,
+ * the materials table), factories, transport companies and the statuses. `record`: the delegation being edited, so its own names show before the lists load.
  */
 export function useDelegationLists(record: DelegationItem | undefined, projectId: string) {
   const contracts = useContractOptionsQuery(projectId ? { projectId } : skipToken, {
@@ -33,6 +32,11 @@ export function useDelegationLists(record: DelegationItem | undefined, projectId
       { ...contracts, isLoading: contracts.isFetching },
       ownContract ? record.contractId : undefined,
       ownContract ? contractLabel(record) : undefined
+    ),
+    materials: useOptionList(
+      useMaterialOptionsQuery(),
+      record?.materialId ?? undefined,
+      record?.materialName ?? undefined
     ),
     factories: useOptionList(useLookupOptionsQuery("factories"), record?.factoryId, record?.factoryName),
     transportCompanies: useOptionList(
