@@ -12,10 +12,12 @@ import PrintView, { activeFilters, type PrintColumn, type PrintJob } from "@/com
 import { isStatementCounterStatus } from "@/components/statements/labels";
 import { Button, EmptyState } from "@/components/ui";
 import { useCompanyOptionsQuery } from "@/rtk/endpoints/companyApi";
+import { formatAmount } from "@/lib/numbers";
 import { useContractMetaQuery, useListContractsQuery } from "@/rtk/endpoints/contractApi";
 import { useListLettersQuery } from "@/rtk/endpoints/letterApi";
 import { useProjectOptionsQuery } from "@/rtk/endpoints/projectApi";
 import { useStatementMetaQuery } from "@/rtk/endpoints/statementApi";
+import type { CounterEntry } from "@/types/contract";
 import { getFailureMessage, isApiFailure } from "@/utils/apiFailure";
 import { SkeletonTiles, SummaryTile, type SummaryTileData } from "./SummaryTile";
 
@@ -27,13 +29,30 @@ const LIST_BASE: Omit<ListStateOptions<"createdAt">, "filterValues"> = {
   defaultSortDir: "desc",
 };
 
-type Section = { title: string; tiles: SummaryTileData[] | undefined; skeletons: number };
-type PrintRow = { id: string; label: string; count: string };
+/** `withValue`: the contract sections, whose tiles also show the money value and whose header shows the totals. */
+type Section = { title: string; tiles: SummaryTileData[] | undefined; skeletons: number; withValue?: boolean };
+type SectionTotal = { count: number; value: number };
+type PrintRow = { id: string; label: string; count: string; value: string };
 
 const PRINT_COLUMNS: PrintColumn<PrintRow>[] = [
   { header: "البند", cell: (row) => row.label },
   { header: "العدد", cell: (row) => <span dir="ltr">{row.count}</span> },
+  { header: "القيمة", cell: (row) => <span dir="ltr">{row.value}</span> },
 ];
+
+/**
+ * التجميعة المالية of a section: its الكل tile (every contract section has one). undefined while any tile is loading.
+ */
+function totalOf(section: Section): SectionTotal | undefined {
+  const tiles = section.tiles;
+  if (!tiles || tiles.some((tile) => tile.count === undefined || tile.value === undefined)) return undefined;
+  const all = tiles.find((tile) => tile.key === "all");
+  if (all) return { count: all.count ?? 0, value: all.value ?? 0 };
+  return tiles.reduce(
+    (sum, tile) => ({ count: sum.count + (tile.count ?? 0), value: sum.value + (tile.value ?? 0) }),
+    { count: 0, value: 0 }
+  );
+}
 
 /** `/contracts/?…` retaining the selected project and company. */
 function href(path: string, params: Record<string, string | undefined>) {
@@ -43,11 +62,11 @@ function href(path: string, params: Record<string, string | undefined>) {
   return query ? `${path}?${query}` : path;
 }
 
-/** Count per status (missing → 0). */
-function countsOf(entries: { status: string; count: number }[] | undefined) {
+/** Count and value per status (missing → 0). */
+function countersOf(entries: CounterEntry[] | undefined) {
   if (!entries) return undefined;
-  const byStatus = new Map(entries.map((entry) => [entry.status, entry.count]));
-  return (status: string) => byStatus.get(status) ?? 0;
+  const byStatus = new Map(entries.map((entry) => [entry.status, entry]));
+  return (status: string) => byStatus.get(status) ?? { status, count: 0, value: 0 };
 }
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -56,14 +75,42 @@ const timeOf = (timestamp: number) => {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
-function SummarySection({ title, children }: { title: string; children: ReactNode }) {
+function SummarySection({
+  title,
+  withValue,
+  total,
+  children,
+}: {
+  title: string;
+  withValue?: boolean;
+  total: SectionTotal | undefined;
+  children: ReactNode;
+}) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="rounded-2xl border border-border bg-surface p-4 shadow-sm md:p-5">
-      <h2 id={id} className="mb-4 flex items-center gap-2 text-base font-bold text-foreground">
-        <span className="h-2 w-2 rotate-45 bg-accent" aria-hidden="true" />
-        {title}
-      </h2>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 id={id} className="flex items-center gap-2 text-base font-bold text-foreground">
+          <span className="h-2 w-2 rotate-45 bg-accent" aria-hidden="true" />
+          {title}
+        </h2>
+        {withValue && (
+          <div className="flex flex-wrap items-center gap-2 text-sm" aria-live="polite">
+            <span className="rounded-lg bg-surface-muted px-3 py-1 text-muted-foreground">
+              إجمالي العدد:{" "}
+              <span dir="ltr" className="font-bold text-foreground tabular-nums">
+                {total ? total.count : "…"}
+              </span>
+            </span>
+            <span className="rounded-lg bg-surface-muted px-3 py-1 text-muted-foreground">
+              إجمالي القيمة:{" "}
+              <span dir="ltr" className="font-bold text-foreground tabular-nums">
+                {total ? formatAmount(total.value) : "…"}
+              </span>
+            </span>
+          </div>
+        )}
+      </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-8">{children}</div>
     </section>
   );
@@ -129,25 +176,33 @@ function DailySummaryContent() {
   }, [waiting, refetch, refetchLetters]);
 
   // ---- Sections ----
-  const statusCount = countsOf(page?.statusCounts.statuses);
-  const advanceCount = countsOf(page?.advanceCounts.statuses);
-  const statementCount = countsOf(page?.statementCounts.statuses);
+  const statusCount = countersOf(page?.statusCounts.statuses);
+  const advanceCount = countersOf(page?.advanceCounts.statuses);
+  const statementCount = countersOf(page?.statementCounts.statuses);
   const contractFilters = { projectId, companyId };
   const letterFilters = { projectId };
+  const sumOf = (counter: typeof advanceCount, options: { value: string }[]) =>
+    counter
+      ? options.reduce(
+          (total, option) => ({
+            count: total.count + counter(option.value).count,
+            value: total.value + counter(option.value).value,
+          }),
+          { count: 0, value: 0 }
+        )
+      : undefined;
   const visibleAdvanceStatuses = advanceStatuses.options.filter((option) =>
     ADVANCE_COUNTER_STATUSES.includes(option.value)
   );
-  const visibleAdvanceTotal = advanceCount
-    ? visibleAdvanceStatuses.reduce((total, option) => total + advanceCount(option.value), 0)
-    : undefined;
+  const visibleAdvanceTotal = sumOf(advanceCount, visibleAdvanceStatuses);
   const visibleStatementStatuses = statementStatuses.options.filter(isStatementCounterStatus);
-  const visibleStatementTotal = statementCount
-    ? visibleStatementStatuses.reduce((total, option) => total + statementCount(option.value), 0)
-    : undefined;
+  const visibleStatementTotal = sumOf(statementCount, visibleStatementStatuses);
   const contractStatusTiles = statuses.options.map((option) => ({
     key: option.value,
     label: option.label,
-    count: statusCount?.(option.value),
+    count: statusCount?.(option.value).count,
+    value: statusCount?.(option.value).value,
+    withValue: true,
     href: href("/contracts/", { status: option.value, ...contractFilters }),
   }));
   const prioritizedStatusTiles = ["موقع", "كتيبة"].flatMap((label) =>
@@ -161,11 +216,14 @@ function DailySummaryContent() {
     {
       title: "موقف العقد",
       skeletons: 8,
+      withValue: true,
       tiles: statuses.ids && [
         {
           key: "all",
           label: "الكل",
           count: page?.statusCounts.all,
+          value: page?.statusCounts.allValue,
+          withValue: true,
           href: href("/contracts/", contractFilters),
           neutral: true,
         },
@@ -176,18 +234,23 @@ function DailySummaryContent() {
     {
       title: "موقف السلفة",
       skeletons: 5,
+      withValue: true,
       tiles: advanceStatuses.ids && [
         {
           key: "all",
           label: "الكل",
-          count: visibleAdvanceTotal,
+          count: visibleAdvanceTotal?.count,
+          value: visibleAdvanceTotal?.value,
+          withValue: true,
           href: "/advances/",
           neutral: true,
         },
         ...visibleAdvanceStatuses.map((option) => ({
           key: option.value,
           label: option.label,
-          count: advanceCount?.(option.value),
+          count: advanceCount?.(option.value).count,
+          value: advanceCount?.(option.value).value,
+          withValue: true,
           href: href("/contracts/", { advanceStatus: option.value, ...contractFilters }),
         })),
       ],
@@ -195,18 +258,23 @@ function DailySummaryContent() {
     {
       title: "موقف المستخلص",
       skeletons: 7,
+      withValue: true,
       tiles: statementStatuses.ids && [
         {
           key: "all",
           label: "الكل",
-          count: visibleStatementTotal,
+          count: visibleStatementTotal?.count,
+          value: visibleStatementTotal?.value,
+          withValue: true,
           href: "/statements/",
           neutral: true,
         },
         ...visibleStatementStatuses.map((option) => ({
           key: option.value,
           label: option.label,
-          count: statementCount?.(option.value),
+          count: statementCount?.(option.value).count,
+          value: statementCount?.(option.value).value,
+          withValue: true,
           href: href("/contracts/", { statementStatus: option.value, ...contractFilters }),
         })),
       ],
@@ -242,14 +310,20 @@ function DailySummaryContent() {
   const [printJob, setPrintJob] = useState<PrintJob<PrintRow> | null>(null);
   const printable = Boolean(page) && Boolean(letterCounts) && sections.every((section) => section.tiles);
   const print = () => {
-    const groups = sections.map((section) => ({
-      title: section.title,
-      rows: (section.tiles ?? []).map((tile) => ({
-        id: `${section.title}-${tile.key}`,
-        label: tile.label,
-        count: String(tile.count ?? "—"),
-      })),
-    }));
+    const groups = sections.map((section) => {
+      const total = section.withValue ? totalOf(section) : undefined;
+      return {
+        title: total
+          ? `${section.title} — إجمالي العدد: ${total.count} · إجمالي القيمة: ${formatAmount(total.value)}`
+          : section.title,
+        rows: (section.tiles ?? []).map((tile) => ({
+          id: `${section.title}-${tile.key}`,
+          label: tile.label,
+          count: String(tile.count ?? "—"),
+          value: tile.withValue && tile.value !== undefined ? formatAmount(tile.value) : "—",
+        })),
+      };
+    });
     setPrintJob({
       title: "الرئيسية",
       filters: activeFilters([
@@ -336,11 +410,16 @@ function DailySummaryContent() {
       ) : (
         <div className="space-y-5" aria-busy={fetching}>
           {sections.map((section) => (
-            <SummarySection key={section.title} title={section.title}>
+            <SummarySection
+              key={section.title}
+              title={section.title}
+              withValue={section.withValue}
+              total={section.withValue ? totalOf(section) : undefined}
+            >
               {section.tiles ? (
                 section.tiles.map((tile) => <SummaryTile key={tile.key} tile={tile} />)
               ) : (
-                <SkeletonTiles count={section.skeletons} />
+                <SkeletonTiles count={section.skeletons} withValue={section.withValue} />
               )}
             </SummarySection>
           ))}

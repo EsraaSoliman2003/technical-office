@@ -83,7 +83,7 @@ src/
     material-deliveries/ خامات المشاريع screen (one row per delivery): filters, totals panel, print
     contracts/         العقود screen: status + السلفة + المستخلص counters, filters, totals, print, sections form, الأوراق المستلمة
     advances/          السلف screen: حساب قيمة السلفة dialog (exact live calculation in calc.ts), also opened from a contract
-    daily-summary/     التمام اليومي dashboard (the home page): the contracts list's counters per section (one request), links to filtered lists
+    daily-summary/     التمام اليومي dashboard (the home page): the contracts list's counters per section (one request): each contract tile shows the count and the money value (قيمة العقد / قيمة السلفة / قيمة المستخلص) and each contract section header shows إجمالي العدد and إجمالي القيمة; links to filtered lists
     minutes/           المحاضر screen: project + date-range filters, long wrapping subject, print, attachments
     letters/           الجوابات screen: follow-up / commitment counters, toolbar + column filters, prints (الالتزام by project)
     delegations/       تفاويض screen: contracts per project in the form, column filters, total quantity, print
