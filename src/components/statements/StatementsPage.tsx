@@ -107,8 +107,9 @@ function StatementsPageContent() {
   {
     key: "contractName",
     header: "بيان العقد",
-    className: "text-foreground",
-    cell: (item) => <NotesCell value={item.contractName} />,
+    headerClassName: "min-w-[22rem]",
+    className: "min-w-[22rem] text-foreground",
+    cell: (item) => <NotesCell value={item.contractName} wide />,
   },
   {
     key: "contractValue",
@@ -238,7 +239,7 @@ function StatementsPageContent() {
       query={query}
       columns={columns}
       itemLabel={statementLabel}
-      minWidthClassName="min-w-[1700px]"
+      minWidthClassName="min-w-[2000px]"
       canWrite={canWrite}
       onAdd={() => setDialog({ mode: "create" })}
       onEdit={(statement) => setDialog({ mode: "edit", statement })}

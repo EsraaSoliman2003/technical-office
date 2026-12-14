@@ -17,6 +17,7 @@ import { applyServerFieldErrors, isInTopDialog, useSaveShortcut } from "@/compon
 import { useListFallbackFocus } from "@/components/list/ListPage";
 import { Badge, Button, Input, Modal, Textarea } from "@/components/ui";
 import { uploadAttachments } from "@/lib/attachmentTransfer";
+import { cn } from "@/lib/cn";
 import { checkDecimal, formatAmount, formatQuantity, parseDecimal } from "@/lib/numbers";
 import { useGetContractQuery } from "@/rtk/endpoints/contractApi";
 import {
@@ -482,33 +483,33 @@ export default function StatementFormDialog({
             form={form}
             choices={materialChoices}
             values={lineCents.map(amountFromCents)}
+            legacy={savedMaterials.legacy}
+            total={materialsTotal}
             contractChosen={Boolean(contractId)}
             loading={contractQuery.isFetching && !contractQuery.currentData}
             loadError={contractQuery.isError ? "تعذر تحميل خامات العقد" : undefined}
             disabled={saving}
           />
 
-          {savedMaterials.legacy.length > 0 && (
-            <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface-muted/40 p-3">
-              <p className="text-xs font-semibold text-muted-foreground">خامات سابقة (محفوظة قبل خامات العقد، تُحسب في الإجمالي)</p>
-              <ul className="flex flex-col gap-1 text-sm">
-                {savedMaterials.legacy.map((line, index) => (
-                  <li key={index} className="flex items-center justify-between gap-2">
-                    <span>{line.name}</span>
-                    <AmountText value={line.value} />
-                  </li>
-                ))}
-              </ul>
+          {/* الصرف: the totals as tiles; صافي الصرف is red when the materials exceed the amount. */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-border bg-surface-muted/40 px-4 py-3">
+              <p className="text-xs text-muted-foreground">إجمالي الخامات</p>
+              <p className="mt-1 text-base font-semibold text-foreground">
+                <AmountText value={materialsTotal} />
+              </p>
             </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <ReadOnlyField label="إجمالي الخامات">
-              <AmountText value={materialsTotal} />
-            </ReadOnlyField>
-            <ReadOnlyField label="صافي الصرف">
-              <AmountText value={netPayment} />
-            </ReadOnlyField>
+            <div className="rounded-xl border border-border bg-surface-muted/40 px-4 py-3">
+              <p className="text-xs text-muted-foreground">صافي الصرف</p>
+              <p
+                className={cn(
+                  "mt-1 text-xl font-bold",
+                  netPayment !== null && netPayment < 0 ? "text-danger" : "text-foreground"
+                )}
+              >
+                <AmountText value={netPayment} />
+              </p>
+            </div>
           </div>
         </FormSection>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { Paperclip } from "lucide-react";
+import { cn } from "@/lib/cn";
 import { formatAmount, formatDateOnly, formatQuantity } from "@/lib/numbers";
 
 /** "92.300" (3 decimals, Latin digits, ltr). */
@@ -18,10 +19,14 @@ export function LtrText({ value }: { value: string | null | undefined }) {
 }
 
 /** Long text clamped to two lines; the full text is in the tooltip (and read in full by screen readers). */
-export function NotesCell({ value }: { value: string | null | undefined }) {
+/** Long text, clamped (full text in the tooltip). `wide`: a wider column with up to 3 lines (e.g. بيان العقد). */
+export function NotesCell({ value, wide = false }: { value: string | null | undefined; wide?: boolean }) {
   if (!value) return "—";
   return (
-    <p title={value} className="line-clamp-2 max-w-64 whitespace-pre-line">
+    <p
+      title={value}
+      className={cn("whitespace-pre-line", wide ? "line-clamp-3 max-w-[28rem]" : "line-clamp-2 max-w-64")}
+    >
       {value}
     </p>
   );

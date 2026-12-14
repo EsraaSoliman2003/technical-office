@@ -1,11 +1,13 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Controller, useFieldArray, useWatch, type UseFormReturn } from "react-hook-form";
 import { Plus, X } from "lucide-react";
 import { AmountText } from "@/components/list/cells";
-import { Button, Combobox, Input, type ComboboxOption } from "@/components/ui";
+import { Badge, Button, Combobox, Input, type ComboboxOption } from "@/components/ui";
+import { cn } from "@/lib/cn";
 import { formatAmount } from "@/lib/numbers";
+import type { StatementLegacyMaterial } from "@/types/statement";
 import {
   MAX_STATEMENT_MATERIALS,
   type StatementFormValues,
@@ -21,20 +23,43 @@ type StatementMaterialsFieldProps = {
   choices: StatementMaterialChoice[];
   /** Each row's value (quantity × price, rounded like the API), null while the quantity is invalid. */
   values: (number | null)[];
+  /** خامات سابقة: read-only rows at the bottom, still counted in the total. */
+  legacy: StatementLegacyMaterial[];
+  /** إجمالي الخامات (lines + legacy). */
+  total: number | null;
   contractChosen: boolean;
   loading: boolean;
   loadError?: string;
   disabled: boolean;
 };
 
+/** The same columns for the header, every row and the footer (sm and up): # | الخامة | الكمية | السعر | القيمة | ×. */
+const GRID =
+  "sm:grid sm:grid-cols-[2rem_minmax(12rem,2fr)_minmax(8rem,1fr)_minmax(7rem,1fr)_minmax(8rem,1fr)_2.5rem] sm:items-start sm:gap-3";
+
+const LEGACY_TOOLTIP = "محفوظة قبل خامات العقد، تُحسب في الإجمالي";
+
+/** A read-only number cell: label/value pair on mobile, end-aligned value in its column on desktop. */
+function NumberCell({ label, children, strong = false }: { label: string; children: ReactNode; strong?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-2 sm:block sm:pt-2.5 sm:text-end">
+      <span className="text-xs text-muted-foreground sm:hidden">{label}</span>
+      <span className={cn("text-sm", strong ? "font-bold text-foreground" : "text-foreground")}>{children}</span>
+    </div>
+  );
+}
+
 /**
- * الخامات: rows of (material from the contract's خامات العقد + الكمية; the سعر الوحدة is the contract's, read-only,
- * and the line value is calculated). A material chosen in one row is disabled in the others. Max 20 rows.
+ * الخامات: one table of rows (material from the contract's خامات العقد + الكمية; سعر الوحدة is the contract's,
+ * read-only, and the line value is calculated), then the خامات سابقة rows and the إجمالي الخامات footer. Rows are
+ * cards on small screens. A material chosen in one row is disabled in the others. Max 20 rows.
  */
 export function StatementMaterialsField({
   form,
   choices,
   values,
+  legacy,
+  total,
   contractChosen,
   loading,
   loadError,
@@ -59,38 +84,68 @@ export function StatementMaterialsField({
 
   const full = fields.length >= MAX_STATEMENT_MATERIALS;
   const noChoices = contractChosen && !loading && !loadError && choices.length === 0;
+  const emptyText = !contractChosen
+    ? "اختر العقد أولاً"
+    : loading
+      ? "جاري تحميل خامات العقد…"
+      : noChoices
+        ? "لا توجد خامات لهذا العقد، أضفها من شاشة العقد"
+        : "لم تتم إضافة خامات";
 
   return (
     <div role="group" aria-labelledby={labelId} className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span id={labelId} className="text-sm font-semibold text-foreground">
           الخامات
         </span>
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {fields.length} من {MAX_STATEMENT_MATERIALS}
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {fields.length} من {MAX_STATEMENT_MATERIALS}
+          </span>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => append({ materialId: "", quantity: "" }, { shouldFocus: true })}
+            disabled={disabled || full || !contractChosen || loading || choices.length === 0}
+          >
+            <Plus size={14} aria-hidden="true" />
+            إضافة خامة
+          </Button>
+        </div>
       </div>
 
       {loadError && <p className="text-xs text-danger">{loadError}</p>}
 
-      {fields.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border bg-surface-muted/40 px-4 py-4 text-center text-sm text-muted-foreground">
-          {!contractChosen
-            ? "اختر العقد أولاً"
-            : loading
-              ? "جاري تحميل خامات العقد…"
-              : noChoices
-                ? "لا توجد خامات لهذا العقد، أضفها من شاشة العقد"
-                : "لم تتم إضافة خامات"}
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-2">
+      <div className="overflow-hidden rounded-xl border border-border">
+        {/* Header (desktop only). */}
+        <div
+          aria-hidden="true"
+          className={cn(
+            "hidden border-b border-border bg-surface-muted px-3 py-2 text-xs font-semibold text-muted-foreground",
+            GRID
+          )}
+        >
+          <span className="text-center">#</span>
+          <span>الخامة</span>
+          <span>الكمية</span>
+          <span className="text-end">
+            سعر الوحدة <span className="font-normal">(من العقد)</span>
+          </span>
+          <span className="text-end">القيمة</span>
+          <span />
+        </div>
+
+        <ul className="divide-y divide-border">
+          {fields.length === 0 && legacy.length === 0 && (
+            <li className="px-4 py-5 text-center text-sm text-muted-foreground">{emptyText}</li>
+          )}
+
           {fields.map((field, index) => {
             const rowErrors = errors?.[index];
-            const price = priceOf(rows?.[index]?.materialId);
             return (
-              <li key={field.id} className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
-                <span className="mt-3 w-6 shrink-0 text-center text-xs text-muted-foreground tabular-nums">
+              <li key={field.id} className={cn("relative flex flex-col gap-2 p-3", GRID)}>
+                <span className="text-xs text-muted-foreground tabular-nums sm:pt-3 sm:text-center">
+                  <span className="sm:hidden">الخامة </span>
                   {index + 1}
                 </span>
                 <Controller
@@ -108,7 +163,7 @@ export function StatementMaterialsField({
                       loading={loading}
                       disabled={disabled}
                       error={rowErrors?.materialId?.message}
-                      className="min-w-0 flex-[2]"
+                      className="min-w-0"
                     />
                   )}
                 />
@@ -120,50 +175,71 @@ export function StatementMaterialsField({
                   autoComplete="off"
                   readOnly={disabled}
                   error={rowErrors?.quantity?.message}
-                  containerClassName="min-w-0 flex-1"
+                  containerClassName="min-w-0"
                   {...register(`materials.${index}.quantity`)}
                 />
-                <div className="mt-2.5 min-w-0 flex-1 text-sm" title="سعر الوحدة (من العقد)">
-                  <span className="text-xs text-muted-foreground">سعر الوحدة: </span>
-                  <AmountText value={price} />
-                </div>
-                <div className="mt-2.5 min-w-0 flex-1 text-sm" title="قيمة الخامة">
-                  <span className="text-xs text-muted-foreground">القيمة: </span>
+                <NumberCell label="سعر الوحدة (من العقد)">
+                  <AmountText value={priceOf(rows?.[index]?.materialId)} />
+                </NumberCell>
+                <NumberCell label="القيمة" strong>
                   <AmountText value={values[index] ?? null} />
-                </div>
+                </NumberCell>
                 <button
                   type="button"
                   onClick={() => remove(index)}
                   disabled={disabled}
                   aria-label={`إزالة الخامة ${index + 1}`}
                   title="إزالة"
-                  className="mt-1.5 rounded-lg p-2 text-muted-foreground hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+                  className="absolute end-2 top-2 rounded-lg p-2 text-muted-foreground hover:bg-danger-soft hover:text-danger disabled:opacity-50 sm:static sm:mt-0.5"
                 >
                   <X size={16} aria-hidden="true" />
                 </button>
               </li>
             );
           })}
+
+          {legacy.map((line, index) => (
+            <li
+              key={`legacy-${index}`}
+              title={LEGACY_TOOLTIP}
+              className={cn("flex flex-col gap-2 bg-surface-muted/40 p-3", GRID)}
+            >
+              <span className="hidden sm:block" />
+              <span className="flex items-center gap-2 text-sm text-foreground sm:pt-2.5">
+                {line.name}
+                <Badge title={LEGACY_TOOLTIP}>سابقة</Badge>
+              </span>
+              <NumberCell label="الكمية">—</NumberCell>
+              <NumberCell label="سعر الوحدة">—</NumberCell>
+              <NumberCell label="القيمة" strong>
+                <AmountText value={line.value} />
+              </NumberCell>
+              <span className="hidden sm:block" />
+            </li>
+          ))}
         </ul>
-      )}
+
+        {/* Footer: إجمالي الخامات under القيمة. */}
+        <div
+          className={cn(
+            "flex items-center justify-between gap-2 border-t border-border bg-surface-muted px-3 py-2.5",
+            GRID
+          )}
+        >
+          <span className="hidden sm:block" />
+          <span className="text-sm font-semibold text-foreground sm:col-span-3">إجمالي الخامات</span>
+          <span className="text-sm font-bold text-foreground sm:text-end">
+            <AmountText value={total} />
+          </span>
+          <span className="hidden sm:block" />
+        </div>
+      </div>
 
       {listError && (
         <p role="alert" className="text-xs text-danger">
           {listError}
         </p>
       )}
-
-      <div>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => append({ materialId: "", quantity: "" }, { shouldFocus: true })}
-          disabled={disabled || full || !contractChosen || loading || choices.length === 0}
-        >
-          <Plus size={14} aria-hidden="true" />
-          إضافة خامة
-        </Button>
-      </div>
     </div>
   );
 }
