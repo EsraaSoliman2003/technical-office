@@ -50,6 +50,7 @@ import {
   CONTRACT_ATTACHMENT_LABELS,
   CONTRACT_DATE_LABELS,
   CONTRACT_VALUE_LABELS,
+  LAST_STAGE_VALUE_LABEL,
   contractValueOf,
 } from "./labels";
 import ContractPapersSection from "./ContractPapersSection";
@@ -442,7 +443,7 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
             <div className="lg:col-span-2">
               <Section title="القيم">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  {(["authorityValue", "managementValue", "battalionValue"] as const).map((field) => (
+                  {(["enteredValue", "authorityValue", "managementValue", "battalionValue"] as const).map((field) => (
                     <DecimalField
                       key={field}
                       {...common}
@@ -462,14 +463,14 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
                       error={errors[field]?.message}
                     />
                   ))}
-                  <ReadOnlyField label="قيمة العقد">
+                  <ReadOnlyField label={LAST_STAGE_VALUE_LABEL}>
                     <span dir="ltr" className="font-bold text-foreground tabular-nums">
                       {previewValue === null ? "—" : formatAmount(previewValue)}
                     </span>
                   </ReadOnlyField>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  قيمة العقد = قيمة الهيئة، وإلا قيمة الادارة، وإلا قيمة الكتيبة.
+                  قيمة آخر موقف للعقد = قيمة الهيئة، وإلا قيمة الادارة، وإلا قيمة الكتيبة. قيمة العقد تُدخل يدويًا.
                 </p>
               </Section>
             </div>

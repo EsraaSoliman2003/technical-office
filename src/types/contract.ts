@@ -20,8 +20,9 @@ export const CONTRACT_DATE_FIELDS = [
 ] as const;
 export type ContractDateField = (typeof CONTRACT_DATE_FIELDS)[number];
 
-/** The money/rate values (null = empty). */
+/** The money/rate values (null = empty). `enteredValue` = قيمة العقد, entered by hand (task 023). */
 export const CONTRACT_VALUE_FIELDS = [
+  "enteredValue",
   "battalionValue",
   "managementValue",
   "authorityValue",
@@ -70,6 +71,7 @@ export type ContractSortBy =
   | "projectName"
   | "companyName"
   | "contractValue"
+  | "enteredValue"
   | "status"
   | "boqSubmissionDate"
   | "advanceStatus"
@@ -92,7 +94,7 @@ export type ContractFilters = {
 
 /**
  * The single-value filters above, plus the header filters (backend task 015): `name` (contains), `projectId` /
- * `companyId` / `status` / `stage` / `advanceStatus` (several), `contractValueMin/Max`, `advanceValueMin/Max`,
+ * `companyId` / `status` / `stage` / `advanceStatus` (several), `contractValueMin/Max`, `enteredValueMin/Max`, `advanceValueMin/Max`,
  * `boqSubmissionDateFrom/To`.
  */
 export type ContractListParams = ListParams<ContractSortBy> & ColumnFilterParams;

@@ -33,6 +33,7 @@ import {
   CONTRACT_ATTACHMENT_CATEGORIES,
   CONTRACT_ATTACHMENT_LABELS,
   contractLabel,
+  LAST_STAGE_VALUE_LABEL,
 } from "./labels";
 import { useContractLists } from "./useContractLists";
 
@@ -42,6 +43,7 @@ const SORT_COLUMNS: readonly ContractSortBy[] = [
   "projectName",
   "companyName",
   "contractValue",
+  "enteredValue",
   "status",
   "boqSubmissionDate",
   "advanceStatus",
@@ -69,6 +71,10 @@ function printColumns(
     { header: "اسم الشركة", cell: (row) => row.companyName },
     {
       header: "قيمة العقد",
+      cell: (row) => (row.enteredValue === null ? "—" : <span dir="ltr">{formatAmount(row.enteredValue)}</span>),
+    },
+    {
+      header: LAST_STAGE_VALUE_LABEL,
       cell: (row) => (row.contractValue === null ? "—" : <span dir="ltr">{formatAmount(row.contractValue)}</span>),
     },
     { header: "موقف العقد", cell: (row) => statuses.nameOf(row.status) ?? row.status },
@@ -134,8 +140,16 @@ function ContractsPageContent() {
       { kind: "values", key: "companyId", label: "اسم الشركة", list: companies },
       {
         kind: "range",
-        key: "contractValue",
+        key: "enteredValue",
         label: "قيمة العقد",
+        range: "amount",
+        minKey: "enteredValueMin",
+        maxKey: "enteredValueMax",
+      },
+      {
+        kind: "range",
+        key: "contractValue",
+        label: LAST_STAGE_VALUE_LABEL,
         range: "amount",
         minKey: "contractValueMin",
         maxKey: "contractValueMax",
@@ -230,8 +244,16 @@ function ContractsPageContent() {
       cell: (item) => item.companyName,
     },
     {
-      key: "contractValue",
+      key: "enteredValue",
       header: "قيمة العقد",
+      headerControl: header("enteredValue"),
+      sortKey: "enteredValue",
+      className: "whitespace-nowrap text-foreground",
+      cell: (item) => <AmountText value={item.enteredValue} />,
+    },
+    {
+      key: "contractValue",
+      header: LAST_STAGE_VALUE_LABEL,
       headerControl: header("contractValue"),
       sortKey: "contractValue",
       className: "whitespace-nowrap text-foreground",

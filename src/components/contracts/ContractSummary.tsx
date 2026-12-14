@@ -36,7 +36,7 @@ export function useContractSummary(contractId: string, saved?: ContractSummarySo
     projectName: contract?.projectName ?? own?.projectName,
     companyName: contract?.companyName ?? own?.companyName,
     commercialRegister: company ? company.commercialRegister : own?.companyCommercialRegister,
-    /** قيمة العقد (null = none; undefined = not known yet). */
+    /** قيمة آخر موقف للعقد (the calculated contractValue; null = none; undefined = not known yet). */
     value: contract ? contract.contractValue : own?.contractValue,
     text: (value: string | null | undefined) => (value ? value : loading ? "جاري التحميل…" : "—"),
   };
