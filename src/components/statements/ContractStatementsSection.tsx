@@ -27,7 +27,7 @@ type StatementDialogState = { mode: "create" } | { mode: "edit"; statement: Stat
  * المستخلصات المستلمة خاصة بالمشروع of a saved contract (inside the contract dialog): a compact
  * table with the attachments viewer, plus إضافة / تعديل / حذف (Admin/Manager) in nested dialogs
  * with the contract fixed. Render it outside the contract `<form>`. `disabled`: the contract itself
- * is saving (no new statement dialogs then, like the papers).
+ * is saving (no new statement dialogs then).
  */
 export default function ContractStatementsSection({
   contractId,

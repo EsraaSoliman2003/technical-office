@@ -19,7 +19,7 @@ export function normalizeMobile(value: string): string {
 }
 
 /** Egyptian mobile: 010 / 011 / 012 / 015 + 8 digits. */
-const EGYPT_MOBILE = /^01[0125]\d{8}$/;
+export const EGYPT_MOBILE = /^01[0125]\d{8}$/;
 
 export const getCompanySchema = () => {
   return z.object({

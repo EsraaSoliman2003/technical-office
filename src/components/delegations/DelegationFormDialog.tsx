@@ -31,7 +31,6 @@ type DelegationFormDialogProps = {
 
 const FORM_FIELDS = [
   "projectId",
-  "projectItem",
   "delegationDate",
   "materialId",
   "contractId",
@@ -46,7 +45,6 @@ const FORM_FIELDS = [
 function toRequest(values: DelegationSchemaType): SaveDelegationRequest {
   return {
     projectId: values.projectId,
-    projectItem: values.projectItem || null,
     delegationDate: values.delegationDate || null,
     materialId: values.materialId || null,
     contractId: values.contractId,
@@ -60,7 +58,7 @@ function toRequest(values: DelegationSchemaType): SaveDelegationRequest {
 }
 
 /**
- * Add/edit a delegation (تفويض). رقم أمر التوريد lists the chosen project's contracts only; changing the project
+ * Add/edit a delegation (تفويض). رقم أمر التوريد lists the chosen project's supply orders only; changing the project
  * clears it. Save (button, Enter or F2): create/update. Esc closes. Mount it only while open.
  */
 export default function DelegationFormDialog({
@@ -80,7 +78,6 @@ export default function DelegationFormDialog({
     resolver: zodResolver(getDelegationSchema()),
     defaultValues: {
       projectId: item?.projectId ?? prefillProjectId ?? "",
-      projectItem: item?.projectItem ?? "",
       delegationDate: item?.delegationDate ?? "",
       materialId: item?.materialId ?? "",
       contractId: item?.contractId ?? "",
@@ -182,13 +179,6 @@ export default function DelegationFormDialog({
             }
           }}
         />
-        <Input
-          label="المنطقة أو القطاع"
-          autoComplete="off"
-          readOnly={saving}
-          error={errors.projectItem?.message}
-          {...form.register("projectItem")}
-        />
         <ComboboxField
           {...common}
           disabled={saving || !projectId}
@@ -242,12 +232,12 @@ export default function DelegationFormDialog({
           emptyLabel="اختر"
           error={errors.status?.message}
         />
-        <Input
+        <ComboboxField
+          {...common}
+          name="subUnit"
           label="الوحدة الفرعية"
-          autoComplete="off"
-          readOnly={saving}
+          list={lists.subUnits}
           error={errors.subUnit?.message}
-          {...form.register("subUnit")}
         />
       </form>
     </Modal>

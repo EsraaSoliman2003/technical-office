@@ -7,7 +7,6 @@ import { LOOKUPS } from "@/lib/lookups";
 
 /** Arabic labels for route segments (static, so there is no flicker). Lookup labels come from `LOOKUPS`. */
 const SEGMENT_LABELS: Record<string, string> = {
-  data: "البيانات",
   ...Object.fromEntries(LOOKUPS.map((lookup) => [lookup.resource, lookup.title])),
   companies: "الشركات",
   projects: "المشاريع",
@@ -19,6 +18,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   minutes: "المحاضر",
   advances: "السلف",
   statements: "المستخلصات",
+  "registration-requests": "طلبات التسجيل",
   "materials-hub": "الخامات",
   // UI drafts (not connected to the backend yet)
   "contract-report": "تقرير العقود",
@@ -28,6 +28,7 @@ const SEGMENT_LABELS: Record<string, string> = {
 
 type Crumb = { label: string; href: string };
 
+/** Segments without a label (e.g. `data`, which has no page of its own) get no crumb. */
 function buildCrumbs(pathname: string): Crumb[] {
   const segments = pathname.split("/").filter(Boolean);
   const crumbs: Crumb[] = [{ label: "الرئيسية", href: "/" }];

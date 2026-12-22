@@ -6,7 +6,7 @@ import FullPageLoader from "@/components/FullPageLoader";
 import { returnToFromLocation } from "@/lib/returnTo";
 import { useAppSelector } from "@/rtk/hooks";
 
-/** For /login: signed in (now, or already) → the validated `?returnTo=` page, else home. */
+/** For /login and /register: signed in (now, or already) → the validated `?returnTo=` page, else home. */
 export default function GuestGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
   const status = useAppSelector((state) => state.auth.status);

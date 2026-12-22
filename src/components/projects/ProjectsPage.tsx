@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui";
 import { formatAmount, formatDateOnly } from "@/lib/numbers";
 import { isProjectStatus, PROJECT_STATUS_BADGES, PROJECT_STATUS_LABELS, PROJECT_STATUSES } from "@/lib/projectStatus";
 import { useListProjectsQuery, useRemoveProjectMutation } from "@/rtk/endpoints/projectApi";
-import type { ProjectAttachmentCategory, ProjectListItemDto, ProjectMaterialDto, ProjectSortBy } from "@/types/project";
+import type { ProjectAttachmentCategory, ProjectListItemDto, ProjectSortBy } from "@/types/project";
 import { PROJECT_ATTACHMENT_CATEGORIES, PROJECT_ATTACHMENT_LABELS } from "./attachmentCategories";
 import ProjectAttachmentsDialog from "./ProjectAttachmentsDialog";
 import ProjectFormDialog from "./ProjectFormDialog";
@@ -84,45 +84,8 @@ const LIST_OPTIONS: ListStateOptions<ProjectSortBy> = {
   ...columnFilterOptions(FILTERS),
 };
 
-const MAX_VISIBLE_MATERIALS = 3;
-
 type DialogState = { mode: "create" } | { mode: "edit"; item: ProjectListItemDto } | null;
 type ViewingState = { project: ProjectListItemDto; category: ProjectAttachmentCategory } | null;
-
-const materialText = (material: ProjectMaterialDto) => `${material.materialName}: ${formatAmount(material.value)}`;
-
-/** Up to 3 chips "حديد: 500.00", then "+N" with all materials in its tooltip. */
-function MaterialChips({ materials }: { materials: ProjectMaterialDto[] }) {
-  if (materials.length === 0) return "—";
-  const visible = materials.slice(0, MAX_VISIBLE_MATERIALS);
-  const hidden = materials.length - visible.length;
-  const all = materials.map(materialText).join("، ");
-  return (
-    <div className="flex max-w-80 flex-wrap gap-1">
-      {visible.map((material) => (
-        <span
-          key={material.materialId}
-          className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-muted px-2 py-0.5 text-xs whitespace-nowrap text-foreground"
-        >
-          {material.materialName}:
-          <span dir="ltr" className="tabular-nums">
-            {formatAmount(material.value)}
-          </span>
-        </span>
-      ))}
-      {hidden > 0 && (
-        <span
-          tabIndex={0}
-          title={all}
-          aria-label={`كل الخامات: ${all}`}
-          className="inline-flex cursor-help items-center rounded-md border border-primary/30 bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-text tabular-nums"
-        >
-          +{hidden}
-        </span>
-      )}
-    </div>
-  );
-}
 
 function ProgressCell({ value }: { value: number }) {
   const width = Math.min(Math.max(value, 0), 100);
@@ -182,12 +145,6 @@ function ProjectsPageContent() {
         ),
       },
       {
-        key: "materials",
-        header: "الخامات",
-        className: "text-muted-foreground",
-        cell: (item) => <MaterialChips materials={item.materials} />,
-      },
-      {
         key: "progressPercent",
         header: "نسبة التنفيذ",
         headerControl: header("progressPercent"),
@@ -243,7 +200,7 @@ function ProjectsPageContent() {
       query={query}
       columns={columns}
       itemLabel={(item) => item.name}
-      minWidthClassName="min-w-[1800px]"
+      minWidthClassName="min-w-[1500px]"
       canWrite={canWrite}
       onAdd={() => setDialog({ mode: "create" })}
       onEdit={(item) => setDialog({ mode: "edit", item })}
@@ -270,7 +227,7 @@ function ProjectsPageContent() {
 }
 
 /**
- * المشاريع (/data/projects): column filters and sort, add/edit/delete, الخامات and the attachments per category.
+ * المشاريع (/data/projects): column filters and sort, add/edit/delete and the العروض attachments.
  * The companies have their own page (/data/companies).
  */
 export default function ProjectsPage() {

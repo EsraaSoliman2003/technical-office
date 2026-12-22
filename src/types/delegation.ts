@@ -11,7 +11,6 @@ export type DelegationItem = AuditFields & {
   id: string;
   projectId: string;
   projectName: string;
-  projectItem: string | null;
   delegationDate: string | null;
   /** نوع الخامة: a material from the materials table (null = none); the name still shows after it is deleted. */
   materialId: string | null;
@@ -34,7 +33,7 @@ export type DelegationItem = AuditFields & {
   transportCompanyName: string;
   /** موقف التفويض. */
   status: DelegationStatus;
-  /** الوحدة الفرعية. */
+  /** الوحدة الفرعية: the name of an agency (الجهات); older rows may hold free text. */
   subUnit: string | null;
 };
 
@@ -67,7 +66,6 @@ export type DelegationMeta = {
 
 export type SaveDelegationRequest = {
   projectId: string;
-  projectItem: string | null;
   delegationDate: string | null;
   materialId: string | null;
   contractId: string;
