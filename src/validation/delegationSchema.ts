@@ -4,12 +4,10 @@ import { quantityText } from "./decimalText";
 
 export const MAX_DELEGATION_NUMBER_LENGTH = 50;
 export const MAX_SUB_UNIT_LENGTH = 200;
-export const MAX_PROJECT_ITEM_LENGTH = 200;
 
 export const getDelegationSchema = () => {
   return z.object({
     projectId: z.string().min(1, { message: "اختر المشروع" }),
-    projectItem: optionalText(MAX_PROJECT_ITEM_LENGTH, "المنطقة أو القطاع يجب ألا يزيد عن 200 حرف"),
     delegationDate: dateText,
     /** نوع الخامة: "" = none. */
     materialId: z.string(),
@@ -24,6 +22,7 @@ export const getDelegationSchema = () => {
     transportCompanyId: z.string().min(1, { message: "اختر شركة النقل" }),
     /** "" until chosen. */
     status: z.string().min(1, { message: "موقف التفويض مطلوب" }),
+    /** An agency's name; "" = none. */
     subUnit: optionalText(MAX_SUB_UNIT_LENGTH, `الوحدة الفرعية يجب ألا تزيد عن ${MAX_SUB_UNIT_LENGTH} حرف`),
   });
 };

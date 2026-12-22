@@ -1,15 +1,21 @@
 import type { AttachmentDto } from "./attachment";
 import type { AuditFields, ColumnFilterParams, ListParams, PagedResult } from "./paged";
 
-export type ContractAttachmentCategory = "consultantReview" | "approvedQuantities";
+export type ContractAttachmentCategory = "consultantReview" | "approvedQuantities" | "contractNotice";
 
 /** A stage or status from `/api/contracts/meta` (labels and order come from the server). */
 export type ContractMetaItem = { value: string; label: string };
+/** A stage that can be chosen now and the statuses (موقف العقد) it offers, in order. */
+export type ContractStageStatuses = { stage: string; statuses: string[] };
 export type ContractMeta = {
+  /** Every stage and status, also the ones only older contracts have (`stageStatuses`: the ones to choose from). */
   stages: ContractMetaItem[];
   statuses: ContractMetaItem[];
   /** موقف السلفة values in journey order (None … Paid). */
   advanceStatuses: ContractMetaItem[];
+  /** نوع المستند: عقد / أمر توريد. */
+  documentTypes: ContractMetaItem[];
+  stageStatuses: ContractStageStatuses[];
 };
 
 /** The journey dates ("yyyy-MM-dd" or null), in order. */
@@ -20,9 +26,8 @@ export const CONTRACT_DATE_FIELDS = [
 ] as const;
 export type ContractDateField = (typeof CONTRACT_DATE_FIELDS)[number];
 
-/** The money/rate values (null = empty). `enteredValue` = قيمة العقد, entered by hand (task 023). */
+/** The money values (null = empty). */
 export const CONTRACT_VALUE_FIELDS = [
-  "enteredValue",
   "battalionValue",
   "managementValue",
   "authorityValue",
@@ -35,21 +40,22 @@ export type ContractItem = AuditFields &
   {
     id: string;
     contractNumber: string;
+    /** نوع المستند (null on contracts saved before it was added). */
+    documentType: string | null;
     name: string;
     projectId: string;
     projectName: string;
     companyId: string;
     companyName: string;
-    /** موقف العقد: mirrors the selected stage. */
+    /** موقف العقد: one of the stage's statuses (older contracts: the old mirrored stage). */
     status: string;
-    stage: string;
+    stage: string | null;
     notes: string | null;
+    /** قيمة العقد: no longer shown; an edit sends the saved value back unchanged. */
+    enteredValue: number | null;
     /** = authorityValue ?? managementValue ?? battalionValue (server). */
     contractValue: number | null;
     attachmentCounts: Record<ContractAttachmentCategory, number>;
-    /** الأوراق المستلمة: all papers / those received and not sent out yet (server). */
-    paperCount: number;
-    pendingPaperCount: number;
     /** قيمة السلفة (null = none). */
     advanceValue: number | null;
     /** موقف السلفة: selected by the user. */
@@ -61,8 +67,13 @@ export type ContractItem = AuditFields &
 
 export type ContractAttachmentDto = AttachmentDto & { category: ContractAttachmentCategory };
 
-/** One line of خامات العقد: a material and its contract price (سعر الوحدة). */
-export type ContractMaterial = { materialId: string; materialName: string; unitPrice: number };
+/** One line of خامات العقد: a material, its contract price (سعر الوحدة) and الكمية التقديرية (null = none). */
+export type ContractMaterial = {
+  materialId: string;
+  materialName: string;
+  unitPrice: number;
+  estimatedQuantity: number | null;
+};
 
 /** `GET /api/contracts/{id}` (and the save results): the item plus attachments and خامات العقد (not in the list). */
 export type ContractDto = ContractItem & { attachments: ContractAttachmentDto[]; materials: ContractMaterial[] };
@@ -73,7 +84,6 @@ export type ContractSortBy =
   | "projectName"
   | "companyName"
   | "contractValue"
-  | "enteredValue"
   | "status"
   | "boqSubmissionDate"
   | "advanceStatus"
@@ -96,7 +106,7 @@ export type ContractFilters = {
 
 /**
  * The single-value filters above, plus the header filters (backend task 015): `name` (contains), `projectId` /
- * `companyId` / `status` / `stage` / `advanceStatus` (several), `contractValueMin/Max`, `enteredValueMin/Max`, `advanceValueMin/Max`,
+ * `companyId` / `documentType` / `status` / `stage` / `advanceStatus` (several), `contractValueMin/Max`, `advanceValueMin/Max`,
  * `boqSubmissionDateFrom/To`.
  */
 export type ContractListParams = ListParams<ContractSortBy> & ColumnFilterParams;
@@ -105,7 +115,7 @@ export type ContractListParams = ListParams<ContractSortBy> & ColumnFilterParams
 export type ContractExportParams = Omit<ListParams<ContractSortBy>, "page" | "pageSize"> & ColumnFilterParams;
 
 /** The page plus the total value and the count per status ("all" = every status) for the other filters. */
-/** One counter: how many, and their money value (قيمة العقد / قيمة السلفة / قيمة المستخلص; none = 0). */
+/** One counter: how many, and their money value (قيمة آخر موقف للعقد / قيمة السلفة / قيمة المستخلص; none = 0). */
 export type CounterEntry = { status: string; count: number; value: number };
 
 /** The counter buttons (from the server): every status in journey order, for all filters except status. */
@@ -137,30 +147,11 @@ export type SaveContractRequest = Omit<
   | "id"
   | "projectName"
   | "companyName"
-  | "status"
   | "contractValue"
   | "attachmentCounts"
-  | "paperCount"
-  | "pendingPaperCount"
   | "statementCount"
   | "statementsTotal"
 > & {
   /** خامات العقد: replaces the whole list. */
-  materials: { materialId: string; unitPrice: number }[];
+  materials: { materialId: string; unitPrice: number; estimatedQuantity: number | null }[];
 };
-
-/** A paper received for a contract (الأوراق المستلمة خاصة بالمشروع). */
-export type ContractPaperDto = AuditFields & {
-  id: string;
-  contractId: string;
-  subject: string;
-  /** "yyyy-MM-dd" or null. */
-  receivedDate: string | null;
-  exitDate: string | null;
-  notes: string | null;
-  /** Received, not sent out yet (server). */
-  isPending: boolean;
-  attachments: AttachmentDto[];
-};
-
-export type SaveContractPaperRequest = Pick<ContractPaperDto, "subject" | "receivedDate" | "exitDate" | "notes">;

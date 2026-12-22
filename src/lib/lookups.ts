@@ -1,7 +1,7 @@
 /**
  * The single list of name-only lookup screens.
  *
- * Each entry is served at `/data/{resource}` and talks to `/api/{resource}`. This list drives:
+ * Each entry (except mixers) is served at `/data/{resource}` and talks to `/api/{resource}`. This list drives:
  * - the `LookupResource` type,
  * - the breadcrumb label for the route.
  *
@@ -14,6 +14,7 @@ export const LOOKUPS = [
   { resource: "materials", title: "الخامات", fieldLabel: "الخامة" },
   { resource: "cement-stations", title: "محطات الأسمنت", fieldLabel: "المحطة" },
   { resource: "factories", title: "المصانع", fieldLabel: "المصنع" },
+  // No page (removed): kept for the الخلاطة dropdown of خامات المشاريع.
   { resource: "mixers", title: "الخلاطات", fieldLabel: "الخلاطة" },
   { resource: "transport-companies", title: "شركات النقل", fieldLabel: "شركة النقل" },
   { resource: "project-types", title: "انواع المشاريع", fieldLabel: "نوع المشروع" },

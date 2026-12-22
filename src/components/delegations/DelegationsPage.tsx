@@ -118,12 +118,6 @@ function DelegationsPageContent() {
       cell: (item) => item.projectName,
     },
     {
-      key: "projectItem",
-      header: "المنطقة أو القطاع",
-      className: "min-w-36",
-      cell: (item) => item.projectItem || "—",
-    },
-    {
       key: "contractNumber",
       header: "رقم أمر التوريد",
       headerControl: header("contractId"),
@@ -214,7 +208,6 @@ function DelegationsPageContent() {
   // ---- طباعة / PDF: all rows for the current filters and sort → print view ----
   const printColumns: PrintColumn<DelegationItem>[] = [
     { header: "اسم المشروع", cell: (row) => row.projectName },
-    { header: "المنطقة أو القطاع", cell: (row) => row.projectItem || "—", multiline: true },
     { header: "رقم أمر التوريد", cell: (row) => <LtrText value={row.contractNumber} /> },
     { header: "رقم التفويض", cell: (row) => <LtrText value={row.delegationNumber} /> },
     { header: "تاريخ التفويض", cell: (row) => <DateOnlyText value={row.delegationDate} /> },
@@ -257,7 +250,7 @@ function DelegationsPageContent() {
       query={query}
       columns={columns}
       itemLabel={delegationLabel}
-      minWidthClassName="min-w-[2350px]"
+      minWidthClassName="min-w-[2200px]"
       canWrite={canWrite}
       onAdd={() => setDialog({ mode: "create" })}
       onEdit={(item) => setDialog({ mode: "edit", item })}

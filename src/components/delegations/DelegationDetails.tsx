@@ -17,7 +17,6 @@ export function DelegationDetails({ id }: { id: string }) {
             ["رقم التفويض", <LtrText key="number" value={delegation.delegationNumber} />],
             ["تاريخ التفويض", <DateOnlyText key="date" value={delegation.delegationDate} />],
             ["اسم المشروع", delegation.projectName],
-            ["المنطقة أو القطاع", delegation.projectItem],
             ["رقم أمر التوريد", <LtrText key="contract" value={delegation.contractNumber} />],
             ["نوع الخامة", delegation.materialName],
             ["موقف التفويض", statuses.nameOf(delegation.status) ?? delegation.status],

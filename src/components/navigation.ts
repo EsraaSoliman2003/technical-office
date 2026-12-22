@@ -8,7 +8,6 @@ import {
   Factory,
   FileChartColumn,
   FileSignature,
-  FlaskConical,
   Landmark,
   Mail,
   Network,
@@ -37,7 +36,6 @@ const MATERIAL_ITEMS: NavLinkItem[] = [
   { title: "خامات المشاريع", icon: PackageOpen, href: "/data/project-materials/" },
   { title: "المصانع", icon: Factory, href: "/data/factories/" },
   { title: "محطات الأسمنت", icon: Warehouse, href: "/data/cement-stations/" },
-  { title: "الخلاطات", icon: FlaskConical, href: "/data/mixers/" },
   { title: "شركات النقل", icon: Truck, href: "/data/transport-companies/" },
   { title: "تفاويض", icon: FileSignature, href: "/delegations/" },
 ];

@@ -16,7 +16,7 @@ import { applyServerFieldErrors, isInTopDialog, useCanWrite, useSaveShortcut } f
 import { useListFallbackFocus } from "@/components/list/ListPage";
 import { Button, Input, Modal, Textarea } from "@/components/ui";
 import ContractStatementsSection from "@/components/statements/ContractStatementsSection";
-import { checkDecimal, formatAmount, parseDecimal } from "@/lib/numbers";
+import { checkDecimal, formatAmount, formatQuantity, parseDecimal } from "@/lib/numbers";
 import {
   contractApi,
   contractAttachmentsUrl,
@@ -56,7 +56,6 @@ import {
   contractValueOf,
 } from "./labels";
 import { ContractMaterialsField } from "./ContractMaterialsField";
-import ContractPapersSection from "./ContractPapersSection";
 import { useContractLists } from "./useContractLists";
 
 type ContractFormDialogProps = {
@@ -77,10 +76,12 @@ type AmountFieldName = ContractValueField | "advanceValue";
 
 const FORM_FIELDS = [
   "contractNumber",
+  "documentType",
   "name",
   "projectId",
   "companyId",
   "stage",
+  "status",
   "advanceStatus",
   "notes",
   ...DATE_FIELDS,
@@ -90,18 +91,25 @@ const FORM_FIELDS = [
 const orNull = (value: string) => value || null;
 
 const materialsRequestOf = (materials: ContractMaterial[]) =>
-  materials.map(({ materialId, unitPrice }) => ({ materialId, unitPrice }));
+  materials.map(({ materialId, unitPrice, estimatedQuantity }) => ({ materialId, unitPrice, estimatedQuantity }));
 
 const materialsFormOf = (materials: ContractMaterial[]) =>
-  materials.map(({ materialId, unitPrice }) => ({ materialId, unitPrice: formatAmount(unitPrice) }));
+  materials.map(({ materialId, unitPrice, estimatedQuantity }) => ({
+    materialId,
+    unitPrice: formatAmount(unitPrice),
+    estimatedQuantity: estimatedQuantity === null ? "" : formatQuantity(estimatedQuantity),
+  }));
 
-function toRequest(values: ContractSchemaType): SaveContractRequest {
+/** `enteredValue`: the saved قيمة العقد, no longer in the form, sent back unchanged. */
+function toRequest(values: ContractSchemaType, enteredValue: number | null): SaveContractRequest {
   return {
     contractNumber: values.contractNumber,
+    documentType: values.documentType,
     name: values.name,
     projectId: values.projectId,
     companyId: values.companyId,
     stage: values.stage,
+    status: values.status,
     advanceStatus: values.advanceStatus,
     notes: orNull(values.notes),
     ...(Object.fromEntries(DATE_FIELDS.map((field) => [field, orNull(values[field])])) as Pick<
@@ -112,7 +120,12 @@ function toRequest(values: ContractSchemaType): SaveContractRequest {
       SaveContractRequest,
       AmountFieldName
     >),
-    materials: values.materials.map((row) => ({ materialId: row.materialId, unitPrice: parseDecimal(row.unitPrice) ?? 0 })),
+    enteredValue,
+    materials: values.materials.map((row) => ({
+      materialId: row.materialId,
+      unitPrice: parseDecimal(row.unitPrice) ?? 0,
+      estimatedQuantity: parseDecimal(row.estimatedQuantity),
+    })),
   };
 }
 
@@ -120,10 +133,12 @@ function toRequest(values: ContractSchemaType): SaveContractRequest {
 function savedRequestOf(contract: ContractItem, materials: ContractMaterial[] = []): SaveContractRequest {
   return {
     contractNumber: contract.contractNumber,
+    documentType: contract.documentType,
     name: contract.name,
     projectId: contract.projectId,
     companyId: contract.companyId,
     stage: contract.stage,
+    status: contract.status,
     advanceStatus: contract.advanceStatus,
     notes: contract.notes,
     ...(Object.fromEntries(DATE_FIELDS.map((field) => [field, contract[field]])) as Pick<
@@ -134,6 +149,7 @@ function savedRequestOf(contract: ContractItem, materials: ContractMaterial[] = 
       SaveContractRequest,
       AmountFieldName
     >),
+    enteredValue: contract.enteredValue,
     materials: materialsRequestOf(materials),
   };
 }
@@ -144,10 +160,12 @@ function defaultValuesOf(
 ): ContractFormValues {
   return {
     contractNumber: contract?.contractNumber ?? "",
+    documentType: contract?.documentType ?? "",
     name: contract?.name ?? "",
     projectId: contract?.projectId ?? prefill?.projectId ?? "",
     companyId: contract?.companyId ?? prefill?.companyId ?? "",
     stage: contract?.stage ?? "",
+    status: contract?.status ?? "",
     advanceStatus: contract?.advanceStatus ?? "None",
     notes: contract?.notes ?? "",
     ...(Object.fromEntries(DATE_FIELDS.map((field) => [field, contract?.[field] ?? ""])) as Pick<
@@ -169,10 +187,9 @@ const amountOf = (text: string | undefined) => (text && checkDecimal(text, 2) ==
 
 /**
  * Add/edit a contract in sections: بيانات العقد, التواريخ, القيم, السلفة and
- * المرفقات (two categories). موقف العقد and موقف السلفة are read-only: the server calculates them
- * (shown after save). Save (button, Enter outside the text areas, or F2): create/update, then
+ * المرفقات (three categories). موقف العقد offers only the statuses of the chosen مرحلة العقد. Save (button, Enter outside the text areas, or F2): create/update, then
  * upload each category's new files; a failed upload can be retried without creating the contract
- * twice. Esc closes. Once the contract is saved, الأوراق المستلمة and المستخلصات are managed below
+ * twice. Esc closes. Once the contract is saved, المستخلصات are managed below
  * the form (nested dialogs; F2 / Esc go to the top-most one). Mount it only while open.
  */
 export default function ContractFormDialog({ contract, prefill, onClose, onCreated }: ContractFormDialogProps) {
@@ -182,17 +199,7 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
   const dispatch = useAppDispatch();
   const listFallbackFocusRef = useListFallbackFocus();
   const lists = useContractLists(contract);
-  const stageList = useMemo(() => {
-    const options = [...lists.stages.options];
-    const siteIndex = options.findIndex((option) => option.label === "موقع");
-    const battalionIndex = options.findIndex((option) => option.label === "كتيبة");
-    if (siteIndex < 0 || battalionIndex < 0 || siteIndex < battalionIndex) return lists.stages;
-
-    const [site] = options.splice(siteIndex, 1);
-    if (!site) return lists.stages;
-    options.splice(battalionIndex, 0, site);
-    return { ...lists.stages, options };
-  }, [lists.stages]);
+  const { stageStatuses } = lists;
   useWindowFileDropGuard();
 
   // The contract being edited; set after a create (ref: read synchronously by onSubmit).
@@ -210,6 +217,40 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
     defaultValues: defaultValuesOf(contract, prefill),
   });
   const { errors } = form.formState;
+
+  // ---- مرحلة العقد → موقف العقد: only the stages that can be chosen now, and the chosen stage's statuses ----
+  const stage = useWatch({ control: form.control, name: "stage" });
+  const statusesOf = (value: string) => stageStatuses?.find((entry) => entry.stage === value)?.statuses ?? [];
+  const stageList = {
+    ...lists.stages,
+    options: lists.stages.options.filter((option) => stageStatuses?.some((entry) => entry.stage === option.value)),
+  };
+  const statusList = {
+    ...lists.statuses,
+    options: lists.statuses.options.filter((option) => statusesOf(stage).includes(option.value)),
+  };
+  /** Changing the stage keeps the status only when the new stage offers it too. */
+  const onStageChange = (value: string) => {
+    if (statusesOf(value).includes(form.getValues("status"))) return;
+    form.setValue("status", "", { shouldDirty: true });
+    form.clearErrors("status");
+  };
+  // An older contract's stage / status that can't be chosen any more: left empty (its name shows in the placeholder).
+  useEffect(() => {
+    if (!stageStatuses) return;
+    const { stage: savedStage, status: savedStatus } = form.getValues();
+    const offered = stageStatuses.find((entry) => entry.stage === savedStage);
+    if (savedStage && !offered) form.setValue("stage", "");
+    if (savedStatus && !offered?.statuses.includes(savedStatus)) form.setValue("status", "");
+  }, [stageStatuses, form]);
+  const savedStageName =
+    contract?.stage && stageStatuses && statusesOf(contract.stage).length === 0
+      ? lists.stages.nameOf(contract.stage)
+      : undefined;
+  const savedStatusName =
+    contract && !statusesOf(contract.stage ?? "").includes(contract.status)
+      ? lists.statuses.nameOf(contract.status)
+      : undefined;
 
   // ---- خامات العقد: an edited contract's rows come with its details; saving waits for them (else they'd be wiped) ----
   const materialOptionsQuery = useMaterialOptionsQuery();
@@ -245,7 +286,7 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
   const [saving, setSaving] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  // ---- Attachments (two categories, max 10 each) ----
+  // ---- Attachments (three categories, max 10 each) ----
   const existingOf = (category: ContractAttachmentCategory) =>
     details?.attachments.filter((attachment) => attachment.category === category);
   const existingCount = (category: ContractAttachmentCategory) =>
@@ -255,15 +296,19 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
     existingCount: existingCount("approvedQuantities"),
     disabled: saving,
   });
+  const contractNoticeFiles = usePendingFiles({ existingCount: existingCount("contractNotice"), disabled: saving });
   const filesOf: Record<ContractAttachmentCategory, PendingFiles> = {
     consultantReview: consultantReviewFiles,
     approvedQuantities: approvedQuantitiesFiles,
+    contractNotice: contractNoticeFiles,
   };
   const consultantReviewPickRef = useRef<HTMLButtonElement>(null);
   const approvedQuantitiesPickRef = useRef<HTMLButtonElement>(null);
+  const contractNoticePickRef = useRef<HTMLButtonElement>(null);
   const pickRefOf: Record<ContractAttachmentCategory, RefObject<HTMLButtonElement | null>> = {
     consultantReview: consultantReviewPickRef,
     approvedQuantities: approvedQuantitiesPickRef,
+    contractNotice: contractNoticePickRef,
   };
 
   // ---- Save ----
@@ -273,16 +318,18 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
       let shown = applyServerFieldErrors(failure, FORM_FIELDS, (field, message, focus) =>
         form.setError(field, { type: "server", message }, { shouldFocus: focus })
       );
-      // خامات العقد: the list-level message, then each row's (materials[i].materialId / unitPrice).
+      // خامات العقد: the list-level message, then each row's (materials[i].materialId / unitPrice / estimatedQuantity).
       for (const [key, messages] of Object.entries(failure.fieldErrors)) {
         if (/^materials$/i.test(key)) {
           form.setError("materials", { type: "server", message: messages.join(" ") });
           shown = true;
           continue;
         }
-        const row = /^materials\[(\d+)\]\.(materialId|unitPrice)$/i.exec(key);
+        const row = /^materials\[(\d+)\]\.(materialId|unitPrice|estimatedQuantity)$/i.exec(key);
         if (!row) continue;
-        const field = row[2].toLowerCase() === "unitprice" ? ("unitPrice" as const) : ("materialId" as const);
+        const field = (["unitPrice", "estimatedQuantity"] as const).find(
+          (item) => item.toLowerCase() === row[2].toLowerCase()
+        ) ?? "materialId";
         form.setError(`materials.${Number(row[1])}.${field}`, { type: "server", message: messages.join(" ") });
         shown = true;
       }
@@ -301,7 +348,7 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
     setSaving(true);
     setUploadError(null);
     try {
-      const request = toRequest(values);
+      const request = toRequest(values, contract?.enteredValue ?? null);
       let id = contractIdRef.current;
       const isFirstSave = id === null;
 
@@ -335,8 +382,8 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
       }
 
       if (isFirstSave) {
-        // A new contract: stay open in edit mode so الأوراق المستلمة can be added right away.
-        toast.success("تم حفظ العقد، يمكنك الآن إضافة الأوراق المستلمة");
+        // A new contract: stay open in edit mode so المستخلصات can be added right away.
+        toast.success("تم حفظ العقد، يمكنك الآن إضافة المستخلصات");
         return;
       }
       toast.success("تم الحفظ بنجاح");
@@ -429,6 +476,15 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
                 error={errors.contractNumber?.message}
                 {...form.register("contractNumber")}
               />
+              <SelectField
+                {...common}
+                name="documentType"
+                label="نوع المستند"
+                list={lists.documentTypes}
+                required
+                emptyLabel="اختر نوع المستند"
+                error={errors.documentType?.message}
+              />
               <ComboboxField
                 {...common}
                 name="projectId"
@@ -451,8 +507,25 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
                 label="مرحلة العقد"
                 list={stageList}
                 required
-                emptyLabel="اختر مرحلة العقد"
+                emptyLabel={savedStageName ? `اختر مرحلة العقد (المسجلة: ${savedStageName})` : "اختر مرحلة العقد"}
                 error={errors.stage?.message}
+                onValueChange={onStageChange}
+              />
+              <SelectField
+                {...common}
+                disabled={saving || !stage}
+                name="status"
+                label="موقف العقد"
+                list={statusList}
+                required
+                emptyLabel={
+                  !stage
+                    ? "اختر مرحلة العقد أولاً"
+                    : savedStatusName
+                      ? `اختر موقف العقد (المسجل: ${savedStatusName})`
+                      : "اختر موقف العقد"
+                }
+                error={errors.status?.message}
               />
             </div>
             <Textarea
@@ -495,7 +568,7 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
             <div className="lg:col-span-2">
               <Section title="القيم">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  {(["enteredValue", "authorityValue", "managementValue", "battalionValue"] as const).map((field) => (
+                  {(["battalionValue", "managementValue", "authorityValue"] as const).map((field) => (
                     <DecimalField
                       key={field}
                       {...common}
@@ -512,7 +585,7 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
                   </ReadOnlyField>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  قيمة آخر موقف للعقد = قيمة الهيئة، وإلا قيمة الادارة، وإلا قيمة الكتيبة. قيمة العقد تُدخل يدويًا.
+                  قيمة آخر موقف للعقد = قيمة الهيئة، وإلا قيمة الادارة، وإلا قيمة الكتيبة.
                 </p>
                 <ContractMaterialsField
                   form={form}
@@ -571,18 +644,7 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
           </Section>
         </form>
 
-        {/* Outside the form: the papers are saved on their own (nested dialogs), not with the contract. */}
-        <Section title="الأوراق المستلمة خاصة بالمشروع">
-          {contractId ? (
-            <ContractPapersSection contractId={contractId} disabled={saving} />
-          ) : (
-            <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-              احفظ العقد أولاً لإضافة الأوراق
-            </p>
-          )}
-        </Section>
-
-        {/* Same for the statements (each has its own dialog, with this contract fixed). */}
+        {/* Outside the form: each statement is saved on its own (nested dialog, with this contract fixed). */}
         <Section title="المستخلصات المستلمة خاصة بالمشروع">
           {contractId ? (
             <ContractStatementsSection contractId={contractId} disabled={saving} />

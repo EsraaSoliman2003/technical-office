@@ -81,12 +81,12 @@ src/
                        project's saved الشركة / التفويض links are no longer shown but an edit sends them back unchanged
     company-materials/ خامات الشركات screen: dropdown filters, total quantity, print / PDF view
     material-deliveries/ خامات المشاريع screen (one row per delivery): filters, totals panel, print
-    contracts/         العقود screen: status + السلفة + المستخلص counters, filters, totals, print, sections form, الأوراق المستلمة; قيمة العقد (enteredValue) is entered by hand, قيمة آخر موقف للعقد (contractValue) is calculated
+    contracts/         العقود screen: status + السلفة + المستخلص counters, filters, totals, print, sections form, نوع المستند (عقد / أمر توريد, labels from `/api/contracts/meta`); قيمة العقد (enteredValue) is no longer shown but an edit sends it back unchanged, قيمة آخر موقف للعقد (contractValue) is calculated
     advances/          السلف screen: حساب قيمة السلفة dialog (exact live calculation in calc.ts), also opened from a contract
-    daily-summary/     التمام اليومي dashboard (the home page): the contracts list's counters per section (one request): each contract tile shows the count and the money value (قيمة العقد / قيمة السلفة / قيمة المستخلص) and each contract section header shows إجمالي العدد and إجمالي القيمة; links to filtered lists. موقف الخامات (`/api/material-deliveries/status`): approved / dispensed / remaining per material, with فلتر الخامات (projects, materials, state) kept in the URL
+    daily-summary/     التمام اليومي dashboard (the home page): the contracts list's counters per section (one request): each contract tile shows the count and the money value (قيمة آخر موقف للعقد / قيمة السلفة / قيمة المستخلص) and each contract section header shows إجمالي العدد and إجمالي القيمة; links to filtered lists. موقف الخامات (`/api/material-deliveries/status`): approved / dispensed / remaining per material, with فلتر الخامات (projects, materials, state) kept in the URL
     minutes/           المحاضر screen: project + date-range filters, long wrapping subject, print, attachments
     letters/           الجوابات screen: follow-up / commitment counters, toolbar + column filters, prints (الالتزام by project)
-    delegations/       تفاويض screen: contracts per project in the form, نوع الخامة from the materials table (/data/materials), column filters, total quantity, print (no كود المشروع)
+    delegations/       تفاويض screen: أوامر التوريد of the chosen project in the form (عقود are not listed), الوحدة الفرعية from الجهات (saved by name), نوع الخامة from the materials table (/data/materials), column filters, total quantity, print (no كود المشروع)
     transport-companies/ شركات النقل screen: name + نوع الخامة (a material), filters by both
     statements/        المستخلصات screen + the statement dialog (also opened from a contract) and the contract section; the table shows القيمة التعاقدية (contractValue) and المختص (specialist, which replaced الرتبة + الضابط)
   lib/                 axios, runtime config, session, theme, lookups list
@@ -96,14 +96,16 @@ src/
 
 ## Contracts and statements
 
-- The contract form requires مرحلة العقد. The API mirrors the selected stage in موقف العقد. Options, Arabic labels and
+- The contract form requires مرحلة العقد. موقف العقد offers only the statuses of the chosen stage
+  (`stageStatuses` in the metadata) and is cleared when a new stage doesn't offer it. Older contracts keep their old
+  stage and موقف (counters and filters still show them) until they are edited, when a valid pair must be chosen. Options, Arabic labels and
   the status counter order come from `/api/contracts/meta`.
 - The form submits the selected موقف السلفة as `advanceStatus` and initially selects لا توجد سلفة. The advance
   calculation sheet updates the amount and preserves the selected status.
 - The contracts list shows الكل and the contract statuses, the advance stages through استيفاء, and the statement
   stages from كتيبة through استيفاء. The daily summary links to the same filtered contract lists.
 - تاريخ التسليم (`boqSubmissionDate`) appears in the contract form, table, date filter and print view. Contract
-  attachments use مراجعة استشاري and الحصر المعتمد.
+  attachments use مراجعة استشاري, الحصر المعتمد and إخطار العقد.
 - تاريخ الرجوع (استيفاء) (`completionReturnDate`) is available in the statement form and the contract's statement
   dialog, the statements table, its date filter and sort, and prints. استيفاء comes from `/api/statements/meta`.
 - The statement form shows دفعة options جاري 1–جاري 5, ختامي and أول ختامي from metadata. The approval section displays
@@ -134,7 +136,7 @@ src/
 
 ## Delegations and company material withdrawals
 
-- The delegation form records the project code, project item, date and material type alongside the existing fields.
+- The delegation form records the date and material type alongside the existing fields.
 - In خامات الشركات, select the project and then رقم التفويض to link a withdrawal. The list and print view show the linked number.
 - The delegation list and print view show المنصرف من التصديق and الكمية المتبقية. The API sums active linked withdrawals
   and subtracts that total from the delegated quantity.

@@ -2,6 +2,8 @@ import type {
   ContractAttachmentCategory,
   ContractDateField,
   ContractItem,
+  ContractMetaItem,
+  ContractStageStatuses,
   ContractValueField,
 } from "@/types/contract";
 
@@ -9,14 +11,16 @@ import type {
 export const CONTRACT_ATTACHMENT_CATEGORIES: readonly ContractAttachmentCategory[] = [
   "consultantReview",
   "approvedQuantities",
+  "contractNotice",
 ];
 
 export const CONTRACT_ATTACHMENT_LABELS: Record<ContractAttachmentCategory, string> = {
   consultantReview: "مراجعة استشاري",
   approvedQuantities: "الحصر المعتمد",
+  contractNotice: "إخطار العقد",
 };
 
-/** The calculated value's label (the server's `contractValue`); قيمة العقد is the entered `enteredValue`. */
+/** The calculated value's label (the server's `contractValue`). */
 export const LAST_STAGE_VALUE_LABEL = "قيمة آخر موقف للعقد";
 
 /** The journey dates' labels (in `CONTRACT_DATE_FIELDS` order). */
@@ -27,7 +31,6 @@ export const CONTRACT_DATE_LABELS: Record<ContractDateField, string> = {
 };
 
 export const CONTRACT_VALUE_LABELS: Record<ContractValueField, string> = {
-  enteredValue: "قيمة العقد",
   battalionValue: "قيمة الكتيبة",
   managementValue: "قيمة الادارة",
   authorityValue: "قيمة الهيئة",
@@ -41,6 +44,20 @@ export function contractLabel(item: Pick<ContractItem, "contractNumber" | "name"
 /** قيمة آخر موقف للعقد: الهيئة ?? الادارة ?? الكتيبة (like the server). */
 export function contractValueOf(values: Partial<Record<ContractValueField, number | null>>): number | null {
   return values.authorityValue ?? values.managementValue ?? values.battalionValue ?? null;
+}
+
+/**
+ * The موقف العقد counters: the statuses that can be chosen now, plus an older one while some contract still has it (or
+ * it is the active filter), so every contract stays counted.
+ */
+export function counterStatusOptions(
+  options: ContractMetaItem[],
+  stageStatuses: ContractStageStatuses[] | undefined,
+  countOf: ((status: string) => number) | undefined,
+  selected?: string | null
+) {
+  const offered = new Set(stageStatuses?.flatMap((entry) => entry.statuses));
+  return options.filter(({ value }) => offered.has(value) || value === selected || (countOf?.(value) ?? 0) > 0);
 }
 
 /** The advance statuses shown as السلفة counters (like the old screen); labels come from `/meta`. */

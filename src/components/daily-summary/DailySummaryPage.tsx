@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { AlertTriangle, Printer, RefreshCw } from "lucide-react";
-import { ADVANCE_COUNTER_STATUSES } from "@/components/contracts/labels";
+import { ADVANCE_COUNTER_STATUSES, counterStatusOptions } from "@/components/contracts/labels";
 import { ListSuspense } from "@/components/list/ListPage";
 import { OptionFilter } from "@/components/list/OptionFilter";
 import { useListState, type ListStateOptions } from "@/components/list/useListState";
@@ -215,7 +215,11 @@ function DailySummaryContent() {
   const visibleAdvanceTotal = sumOf(advanceCount, visibleAdvanceStatuses);
   const visibleStatementStatuses = statementStatuses.options.filter(isStatementCounterStatus);
   const visibleStatementTotal = sumOf(statementCount, visibleStatementStatuses);
-  const contractStatusTiles = statuses.options.map((option) => ({
+  const contractStatusTiles = counterStatusOptions(
+    statuses.options,
+    contractMeta.currentData?.stageStatuses,
+    statusCount && ((status) => statusCount(status).count)
+  ).map((option) => ({
     key: option.value,
     label: option.label,
     count: statusCount?.(option.value).count,
@@ -223,12 +227,6 @@ function DailySummaryContent() {
     withValue: true,
     href: href("/contracts/", { status: option.value, ...contractFilters }),
   }));
-  const prioritizedStatusTiles = ["موقع", "كتيبة"].flatMap((label) =>
-    contractStatusTiles.filter((tile) => tile.label === label)
-  );
-  const remainingStatusTiles = contractStatusTiles.filter(
-    (tile) => tile.label !== "موقع" && tile.label !== "كتيبة"
-  );
 
   const sections: Section[] = [
     {
@@ -245,8 +243,7 @@ function DailySummaryContent() {
           href: href("/contracts/", contractFilters),
           neutral: true,
         },
-        ...prioritizedStatusTiles,
-        ...remainingStatusTiles,
+        ...contractStatusTiles,
       ],
     },
     {

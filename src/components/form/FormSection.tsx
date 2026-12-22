@@ -16,7 +16,7 @@ export function FormSection({ title, children }: { title: string; children: Reac
   );
 }
 
-/** A read-only value shown like a field (e.g. موقف العقد, قيمة العقد); long text wraps. */
+/** A read-only value shown like a field (e.g. موقف العقد, قيمة آخر موقف للعقد); long text wraps. */
 export function ReadOnlyField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">

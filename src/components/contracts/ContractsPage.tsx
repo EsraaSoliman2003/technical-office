@@ -33,6 +33,7 @@ import {
   CONTRACT_ATTACHMENT_CATEGORIES,
   CONTRACT_ATTACHMENT_LABELS,
   contractLabel,
+  counterStatusOptions,
   LAST_STAGE_VALUE_LABEL,
 } from "./labels";
 import { useContractLists } from "./useContractLists";
@@ -43,7 +44,6 @@ const SORT_COLUMNS: readonly ContractSortBy[] = [
   "projectName",
   "companyName",
   "contractValue",
-  "enteredValue",
   "status",
   "boqSubmissionDate",
   "advanceStatus",
@@ -60,19 +60,17 @@ type ViewingState = { contract: ContractItem; category: ContractAttachmentCatego
 
 /** The business columns for طباعة / PDF (no attachments / audit / actions). */
 function printColumns(
+  documentTypes: OptionList,
   stages: OptionList,
   statuses: OptionList,
   advanceStatuses: OptionList
 ): PrintColumn<ContractItem>[] {
   return [
     { header: "رقم العقد", cell: (row) => <LtrText value={row.contractNumber} /> },
+    { header: "نوع المستند", cell: (row) => documentTypes.nameOf(row.documentType) ?? "—" },
     { header: "اسم العقد", cell: (row) => row.name, multiline: true },
     { header: "اسم المشروع", cell: (row) => row.projectName },
     { header: "اسم الشركة", cell: (row) => row.companyName },
-    {
-      header: "قيمة العقد",
-      cell: (row) => (row.enteredValue === null ? "—" : <span dir="ltr">{formatAmount(row.enteredValue)}</span>),
-    },
     {
       header: LAST_STAGE_VALUE_LABEL,
       cell: (row) => (row.contractValue === null ? "—" : <span dir="ltr">{formatAmount(row.contractValue)}</span>),
@@ -85,23 +83,8 @@ function printColumns(
       header: "قيمة السلفة",
       cell: (row) => (row.advanceValue === null ? "—" : <span dir="ltr">{formatAmount(row.advanceValue)}</span>),
     },
-    { header: "الأوراق", cell: (row) => <span className="tabular-nums">{row.paperCount}</span> },
     { header: "ملاحظات", cell: (row) => row.notes || "—", multiline: true },
   ];
-}
-
-/** الأوراق: the paper count, with "2 معلقة" when some are received and not sent out yet. */
-function PaperCount({ item }: { item: ContractItem }) {
-  return (
-    <div className="flex items-center gap-1.5">
-      <span className="tabular-nums">{item.paperCount}</span>
-      {item.pendingPaperCount > 0 && (
-        <Badge variant="accent">
-          <span className="tabular-nums">{item.pendingPaperCount}</span> معلقة
-        </Badge>
-      )}
-    </div>
-  );
 }
 
 /** المستخلصات: how many, and the sum of their amounts ("2 · 1,000.00"). */
@@ -121,7 +104,7 @@ function StatementTotals({ item }: { item: ContractItem }) {
 function ContractsPageContent() {
   const canWrite = useCanWrite();
   const dispatch = useAppDispatch();
-  const { projects, companies, stages, statuses, advanceStatuses } = useContractLists();
+  const { projects, companies, documentTypes, stages, statuses, stageStatuses, advanceStatuses } = useContractLists();
   const { statuses: statementStatuses } = useStatementLists(undefined, { contracts: false });
   // ?statementStatus= accepts only the statuses that have a counter button (undefined while meta loads).
   const statementCounterIds = useMemo(
@@ -135,17 +118,10 @@ function ContractsPageContent() {
   const filterSpecs = useMemo<ColumnFilterSpec[]>(
     () => [
       { kind: "text", key: "contractNumber", label: "رقم العقد", exact: true, ltr: true },
+      { kind: "values", key: "documentType", label: "نوع المستند", list: documentTypes },
       { kind: "text", key: "name", label: "اسم العقد" },
       { kind: "values", key: "projectId", label: "اسم المشروع", list: projects },
       { kind: "values", key: "companyId", label: "اسم الشركة", list: companies },
-      {
-        kind: "range",
-        key: "enteredValue",
-        label: "قيمة العقد",
-        range: "amount",
-        minKey: "enteredValueMin",
-        maxKey: "enteredValueMax",
-      },
       {
         kind: "range",
         key: "contractValue",
@@ -174,7 +150,7 @@ function ContractsPageContent() {
         maxKey: "advanceValueMax",
       },
     ],
-    [projects, companies, statuses, stages, advanceStatuses]
+    [projects, companies, documentTypes, statuses, stages, advanceStatuses]
   );
 
   // Unknown ids / statuses / stages are dropped from the URL once their lists load.
@@ -220,6 +196,13 @@ function ContractsPageContent() {
       cell: (item) => <LtrText value={item.contractNumber} />,
     },
     {
+      key: "documentType",
+      header: "نوع المستند",
+      headerControl: header("documentType"),
+      className: "whitespace-nowrap text-foreground",
+      cell: (item) => (item.documentType ? (documentTypes.nameOf(item.documentType) ?? item.documentType) : "—"),
+    },
+    {
       key: "name",
       header: "اسم العقد",
       headerControl: header("name"),
@@ -242,14 +225,6 @@ function ContractsPageContent() {
       sortKey: "companyName",
       className: "text-foreground",
       cell: (item) => item.companyName,
-    },
-    {
-      key: "enteredValue",
-      header: "قيمة العقد",
-      headerControl: header("enteredValue"),
-      sortKey: "enteredValue",
-      className: "whitespace-nowrap text-foreground",
-      cell: (item) => <AmountText value={item.enteredValue} />,
     },
     {
       key: "contractValue",
@@ -315,12 +290,6 @@ function ContractsPageContent() {
       ),
     },
     {
-      key: "papers",
-      header: "الأوراق",
-      className: "whitespace-nowrap text-foreground",
-      cell: (item) => <PaperCount item={item} />,
-    },
-    {
       key: "statements",
       header: "المستخلصات",
       className: "whitespace-nowrap text-foreground",
@@ -349,7 +318,7 @@ function ContractsPageContent() {
     : undefined;
   const counterItems = [
     { value: null, label: "الكل", count: visibleStatusTotal },
-    ...statuses.options.map((option) => ({
+    ...counterStatusOptions(statuses.options, stageStatuses, counts?.of, singleChoiceOf(list, "status")).map((option) => ({
       value: option.value,
       label: option.label,
       count: counts?.of(option.value),
@@ -434,7 +403,7 @@ function ContractsPageContent() {
           ],
           ["البحث", list.search ? `"${list.search}"` : undefined],
         ]),
-        columns: printColumns(stages, statuses, advanceStatuses),
+        columns: printColumns(documentTypes, stages, statuses, advanceStatuses),
         rows,
         total: {
           label: "إجمالي قيمة العقود",
