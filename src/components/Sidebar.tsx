@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useAppSelector } from "@/rtk/hooks";
 import { isActive, NAV_ITEMS } from "./navigation";
 
 type SidebarProps = {
@@ -20,6 +21,7 @@ export const SIDEBAR_ID = "app-sidebar";
 /** The app's navigation (on the start side, i.e. the right in RTL). */
 export default function Sidebar({ desktopOpen, mobileOpen, onMobileClose }: SidebarProps) {
   const pathname = usePathname() ?? "/";
+  const isAdmin = useAppSelector((state) => state.auth.role === "Admin");
   const [materialsOpen, setMaterialsOpen] = useState(false);
 
   const materialsGroup = NAV_ITEMS.find((item) => "children" in item);
@@ -74,7 +76,7 @@ export default function Sidebar({ desktopOpen, mobileOpen, onMobileClose }: Side
 
         <nav className="scrollbar-hide flex-1 overflow-y-auto p-3">
           <ul className="space-y-1">
-            {NAV_ITEMS.map((item) => {
+            {NAV_ITEMS.filter((item) => isAdmin || !("adminOnly" in item && item.adminOnly)).map((item) => {
               const Icon = item.icon;
               if ("children" in item) {
                 return (

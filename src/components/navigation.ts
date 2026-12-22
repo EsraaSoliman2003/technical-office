@@ -15,11 +15,18 @@ import {
   PackageCheck,
   ReceiptText,
   Truck,
+  UserPlus,
   Warehouse,
   type LucideIcon,
 } from "lucide-react";
 
-export type NavLinkItem = { title: string; icon: LucideIcon; href: string };
+export type NavLinkItem = {
+  title: string;
+  icon: LucideIcon;
+  href: string;
+  /** Shown to Admin users only. */
+  adminOnly?: boolean;
+};
 export type NavGroupItem = { title: string; icon: LucideIcon; children: NavLinkItem[] };
 export type NavItem = NavLinkItem | NavGroupItem;
 
@@ -47,6 +54,7 @@ export const NAV_ITEMS: NavItem[] = [
   { title: "المحاضر", icon: ClipboardList, href: "/minutes/" },
   { title: "تقارير العقود", icon: FileChartColumn, href: "/data/contract-report/" },
   { title: "تقارير المشاريع", icon: FileChartColumn, href: "/data/projects-reports/" },
+  { title: "طلبات التسجيل", icon: UserPlus, href: "/registration-requests/", adminOnly: true },
 ];
 
 /** Whether a link is the current section ("/" only on the home page; others for their sub-pages too). */

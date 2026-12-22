@@ -19,6 +19,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   minutes: "المحاضر",
   advances: "السلف",
   statements: "المستخلصات",
+  "registration-requests": "طلبات التسجيل",
   "materials-hub": "الخامات",
   // UI drafts (not connected to the backend yet)
   "contract-report": "تقرير العقود",

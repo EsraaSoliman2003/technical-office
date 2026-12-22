@@ -67,7 +67,7 @@ The backend must allow the site's origin in its CORS settings.
 
 ```
 src/
-  app/                 routes: (auth)/login, (all)/ (protected pages: home = الرئيسية, /data and its lookup/report pages, /contracts, /advances, /statements, /minutes, /letters, /delegations)
+  app/                 routes: (auth)/login and /register, (all)/ (protected pages: home = الرئيسية, /data and its lookup/report pages, /contracts, /advances, /statements, /minutes, /letters, /delegations, /registration-requests)
   components/          shell (navbar + collapsible sidebar: navigation.ts lists the sections), guards, hub cards, ui/ (Button, Input, Modal, ...)
     list/              reusable list screen: URL list state + filters (multi-value, ranges), page shell, table, toolbar
                        filters, column-header filters sent to the server (columnFilters.tsx), cells
@@ -122,6 +122,15 @@ src/
   the خامات سابقة as «سابقة» rows and إجمالي الخامات in its footer, then إجمالي الخامات / صافي الصرف tiles (صافي الصرف is
   red when negative). Rows become cards on small screens. The statements table shows بيان العقد in a wide column
   (up to 3 lines, full name in the tooltip).
+
+## Registration requests
+
+- `/register/` is public: the applicant enters الاسم, البريد الإلكتروني, الموبايل, الوظيفة (optional) and a password, sent to
+  `POST /api/auth/register`. No account exists until an Admin approves the request.
+- طلبات التسجيل (`/registration-requests/`, Admin only, hidden from the menu for others) lists the requests with their
+  status (قيد المراجعة / تمت الموافقة / مرفوض), counters, search and sorting. Approving asks for the account's role;
+  rejecting takes an optional reason.
+- Signing in with a pending or rejected request's own email and password shows the request's status (and the reason).
 
 ## Delegations and company material withdrawals
 
