@@ -31,6 +31,8 @@ export const CONTRACT_VALUE_FIELDS = [
   "battalionValue",
   "managementValue",
   "authorityValue",
+  "executedValue",
+  "finalInventoryValue",
 ] as const;
 export type ContractValueField = (typeof CONTRACT_VALUE_FIELDS)[number];
 
@@ -55,6 +57,9 @@ export type ContractItem = AuditFields &
     enteredValue: number | null;
     /** = authorityValue ?? managementValue ?? battalionValue (server). */
     contractValue: number | null;
+    /** executedValue / finalInventoryValue as % of contractValue (server; null without both). */
+    executedPercent: number | null;
+    finalInventoryPercent: number | null;
     attachmentCounts: Record<ContractAttachmentCategory, number>;
     /** قيمة السلفة (null = none). */
     advanceValue: number | null;
@@ -63,6 +68,8 @@ export type ContractItem = AuditFields &
     /** المستخلصات: how many, and the sum of their amounts (server). */
     statementCount: number;
     statementsTotal: number;
+    /** إجمالي المنصرف: only the paid (تم الصرف) statements. */
+    spentTotal: number;
   };
 
 export type ContractAttachmentDto = AttachmentDto & { category: ContractAttachmentCategory };
@@ -146,9 +153,12 @@ export type SaveContractRequest = Omit<
   | "projectName"
   | "companyName"
   | "contractValue"
+  | "executedPercent"
+  | "finalInventoryPercent"
   | "attachmentCounts"
   | "statementCount"
   | "statementsTotal"
+  | "spentTotal"
 > & {
   /** خامات العقد: replaces the whole list. */
   materials: { materialId: string; unitPrice: number; estimatedQuantity: number | null }[];

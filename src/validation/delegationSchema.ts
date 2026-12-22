@@ -20,8 +20,6 @@ export const getDelegationSchema = () => {
     quantity: quantityText("كمية التفويض مطلوبة"),
     factoryId: z.string().min(1, { message: "اختر المصنع" }),
     transportCompanyId: z.string().min(1, { message: "اختر شركة النقل" }),
-    /** "" until chosen. */
-    status: z.string().min(1, { message: "موقف التفويض مطلوب" }),
     /** An agency's name; "" = none. */
     subUnit: optionalText(MAX_SUB_UNIT_LENGTH, `الوحدة الفرعية يجب ألا تزيد عن ${MAX_SUB_UNIT_LENGTH} حرف`),
   });

@@ -27,7 +27,13 @@ import { formatAmount, formatDateOnly } from "@/lib/numbers";
 import { statementApi, statementImportTags, useListStatementsQuery, useRemoveStatementMutation } from "@/rtk/endpoints/statementApi";
 import { useAppDispatch } from "@/rtk/hooks";
 import type { StatementFilters, StatementItem, StatementSortBy } from "@/types/statement";
-import { isStatementCounterStatus, PAYMENT_PERCENT_LABEL, statementLabel } from "./labels";
+import {
+  PAYMENT_PERCENT_LABEL,
+  SPENT_PERCENT_FIELDS,
+  SPENT_PERCENT_LABELS,
+  STATEMENT_STATUS_VARIANTS,
+  statementLabel,
+} from "./labels";
 import StatementAttachmentsDialog from "./StatementAttachmentsDialog";
 import StatementFormDialog from "./StatementFormDialog";
 import { useStatementLists } from "./useStatementLists";
@@ -36,6 +42,7 @@ const SORT_COLUMNS: readonly StatementSortBy[] = ["status", "createdAt", "update
 
 type DialogState = { mode: "create" } | { mode: "edit"; statement: StatementItem } | null;
 
+const percent = (value: number | null) => (value === null ? "—" : <span dir="ltr">{formatAmount(value)}%</span>);
 const money = (value: number | null) => (value === null ? "—" : <span dir="ltr">{formatAmount(value)}</span>);
 
 /** The business columns for طباعة / PDF (no attachments / audit / actions). */
@@ -49,14 +56,18 @@ function printColumns(statuses: OptionList, installments: OptionList): PrintColu
     { header: "موقف المستخلص", cell: (row) => statuses.nameOf(row.status) ?? row.status },
     {
       header: "دفعة",
-      cell: (row) => (row.installment ? (installments.nameOf(row.installment) ?? row.installment) : "—"),
+      cell: (row) => installments.nameOf(row.installment) ?? row.installment,
     },
     { header: "المختص", cell: (row) => row.specialist ?? "—" },
     { header: "تاريخ الصرف", cell: (row) => <span dir="ltr">{formatDateOnly(row.paymentDate)}</span> },
     {
       header: PAYMENT_PERCENT_LABEL,
-      cell: (row) => (row.paymentPercent === null ? "—" : <span dir="ltr">{formatAmount(row.paymentPercent)}%</span>),
+      cell: (row) => percent(row.paymentPercent),
     },
+    ...SPENT_PERCENT_FIELDS.map((field) => ({
+      header: SPENT_PERCENT_LABELS[field],
+      cell: (row: StatementItem) => percent(row[field]),
+    })),
   ];
 }
 
@@ -65,14 +76,7 @@ function StatementsPageContent() {
   const dispatch = useAppDispatch();
   const { contracts, statuses, installments } = useStatementLists();
 
-  // The statuses with a counter button (كتيبة … استيفاء); any other ?status= is dropped from the URL.
-  const counterStatuses = useMemo(() => statuses.options.filter(isStatementCounterStatus), [statuses.options]);
-  const counterIds = useMemo(
-    () => statuses.ids && counterStatuses.map((option) => option.value),
-    [statuses.ids, counterStatuses]
-  );
-
-  // Contract ids / دفعة values not in their (loaded) lists are dropped from the URL.
+  // Contract ids, statuses and دفعة values not in their (loaded) lists are dropped from the URL.
   const listOptions = useMemo<ListStateOptions<StatementSortBy>>(
     () => ({
       pageSize: 20,
@@ -81,11 +85,11 @@ function StatementsPageContent() {
       defaultSortDir: "desc",
       filterValues: {
         contractId: contracts.ids,
-        status: counterIds,
+        status: statuses.ids,
         installment: installments.ids,
       },
     }),
-    [contracts.ids, counterIds, installments.ids]
+    [contracts.ids, statuses.ids, installments.ids]
   );
   const list = useListState(listOptions);
   const filters: StatementFilters = {
@@ -142,13 +146,13 @@ function StatementsPageContent() {
     header: "موقف المستخلص",
     sortKey: "status",
     className: "whitespace-nowrap",
-    cell: (item) => <Badge variant="primary">{statuses.nameOf(item.status) ?? item.status}</Badge>,
+    cell: (item) => <Badge variant={STATEMENT_STATUS_VARIANTS[item.status]}>{statuses.nameOf(item.status) ?? "—"}</Badge>,
   },
   {
     key: "installment",
     header: "دفعة",
     className: "whitespace-nowrap text-muted-foreground",
-    cell: (item) => (item.installment ? (installments.nameOf(item.installment) ?? item.installment) : "—"),
+    cell: (item) => installments.nameOf(item.installment) ?? item.installment,
   },
   {
     key: "specialist",
@@ -168,6 +172,12 @@ function StatementsPageContent() {
     className: "whitespace-nowrap text-foreground",
     cell: (item) => <PercentText value={item.paymentPercent} />,
   },
+  ...SPENT_PERCENT_FIELDS.map((field) => ({
+    key: field,
+    header: SPENT_PERCENT_LABELS[field],
+    className: "whitespace-nowrap text-foreground",
+    cell: (item: StatementItem) => <PercentText value={item[field]} />,
+  })),
   {
     key: "attachments",
     header: "المرفقات",
@@ -193,7 +203,7 @@ function StatementsPageContent() {
   }, [statusCounts]);
   const counterItems = [
     { value: null, label: "الكل", count: counts?.all },
-    ...counterStatuses.map((option) => ({
+    ...statuses.options.map((option) => ({
       value: option.value,
       label: option.label,
       count: counts?.of(option.value),
@@ -247,7 +257,7 @@ function StatementsPageContent() {
       query={query}
       columns={columns}
       itemLabel={statementLabel}
-      minWidthClassName="min-w-[2000px]"
+      minWidthClassName="min-w-[2700px]"
       canWrite={canWrite}
       onAdd={() => setDialog({ mode: "create" })}
       onEdit={(statement) => setDialog({ mode: "edit", statement })}

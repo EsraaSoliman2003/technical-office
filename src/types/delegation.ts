@@ -1,10 +1,7 @@
 import type { AuditFields, ColumnFilterParams, ListParams, PagedResult } from "./paged";
 
-/**
- * موقف التفويض (exact names; the Arabic labels come from `/api/delegations/meta`). Placeholder values until the
- * client gives the real list.
- */
-export type DelegationStatus = "New" | "InProgress" | "Completed" | "Cancelled";
+/** موقف التفويض: جاري / منتهي, calculated by the server from the withdrawals (labels: `/api/delegations/meta`). */
+export type DelegationStatus = "InProgress" | "Completed";
 
 /** تفاويض: one delegation of a supply order (أمر توريد). Related names still show after the record is deleted. */
 export type DelegationItem = AuditFields & {
@@ -23,7 +20,9 @@ export type DelegationItem = AuditFields & {
   delegationNumber: string;
   /** كمية التفويض (up to 3 decimals). */
   quantity: number;
+  /** المنصرف من التصديق: all its خامات الشركات rows (server). */
   issuedQuantity: number;
+  /** الكمية المتبقية: never negative (server). */
   remainingQuantity: number;
   /** اسم المصنع. */
   factoryId: string;
@@ -31,7 +30,6 @@ export type DelegationItem = AuditFields & {
   /** شركة النقل. */
   transportCompanyId: string;
   transportCompanyName: string;
-  /** موقف التفويض. */
   status: DelegationStatus;
   /** الوحدة الفرعية: the name of an agency (الجهات); older rows may hold free text. */
   subUnit: string | null;
@@ -73,6 +71,5 @@ export type SaveDelegationRequest = {
   quantity: number;
   factoryId: string;
   transportCompanyId: string;
-  status: DelegationStatus;
   subUnit: string | null;
 };

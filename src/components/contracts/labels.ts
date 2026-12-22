@@ -34,7 +34,13 @@ export const CONTRACT_VALUE_LABELS: Record<ContractValueField, string> = {
   battalionValue: "قيمة الكتيبة",
   managementValue: "قيمة الادارة",
   authorityValue: "قيمة الهيئة",
+  executedValue: "قيمة المنفذ على الطبيعة من العقد",
+  finalInventoryValue: "قيمة الحصر الختامي للعقد",
 };
+
+/** The calculated percentages of the contract value. */
+export const EXECUTED_PERCENT_LABEL = "نسبة المنفذ على الطبيعة من العقد";
+export const FINAL_INVENTORY_PERCENT_LABEL = "نسبة الحصر الختامي من العقد";
 
 /** Name of a contract in aria-labels and confirmations: "العقد 123 (اسم العقد)". */
 export function contractLabel(item: Pick<ContractItem, "contractNumber" | "name">) {

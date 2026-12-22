@@ -4,19 +4,22 @@ import { useId, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { ComboboxField, DateField, QuantityField, SelectField } from "@/components/form/fields";
+import { ComboboxField, DateField, QuantityField } from "@/components/form/fields";
+import { ReadOnlyField } from "@/components/form/FormSection";
+import { QuantityText } from "@/components/list/cells";
 import { applyServerFieldErrors, isInTopDialog, useSaveShortcut } from "@/components/list/formHelpers";
 import { useListFallbackFocus } from "@/components/list/ListPage";
-import { Button, Input, Modal } from "@/components/ui";
-import { formatQuantity, parseDecimal } from "@/lib/numbers";
+import { Badge, Button, Input, Modal } from "@/components/ui";
+import { checkDecimal, formatQuantity, parseDecimal } from "@/lib/numbers";
 import { useCreateDelegationMutation, useUpdateDelegationMutation } from "@/rtk/endpoints/delegationApi";
-import type { DelegationItem, DelegationStatus, SaveDelegationRequest } from "@/types/delegation";
+import type { DelegationItem, SaveDelegationRequest } from "@/types/delegation";
 import { getFailureMessage, isApiFailure, NO_PERMISSION_MESSAGE, type ApiFailure } from "@/utils/apiFailure";
 import {
   getDelegationSchema,
   type DelegationFormValues,
   type DelegationSchemaType,
 } from "@/validation/delegationSchema";
+import { DELEGATION_STATUS_VARIANTS, delegationStatusOf, subtractQuantity } from "./labels";
 import { useDelegationLists } from "./useDelegationLists";
 
 type DelegationFormDialogProps = {
@@ -38,7 +41,6 @@ const FORM_FIELDS = [
   "quantity",
   "factoryId",
   "transportCompanyId",
-  "status",
   "subUnit",
 ] as const;
 
@@ -52,14 +54,13 @@ function toRequest(values: DelegationSchemaType): SaveDelegationRequest {
     quantity: parseDecimal(values.quantity) ?? 0,
     factoryId: values.factoryId,
     transportCompanyId: values.transportCompanyId,
-    status: values.status as DelegationStatus,
     subUnit: values.subUnit || null,
   };
 }
 
 /**
  * Add/edit a delegation (تفويض). رقم أمر التوريد lists the chosen project's supply orders only; changing the project
- * clears it. Save (button, Enter or F2): create/update. Esc closes. Mount it only while open.
+ * clears it. موقف التفويض, المنصرف and المتبقية are calculated from خامات الشركات (read-only). Save (button, Enter or F2): create/update. Esc closes. Mount it only while open.
  */
 export default function DelegationFormDialog({
   item,
@@ -85,12 +86,21 @@ export default function DelegationFormDialog({
       quantity: item ? formatQuantity(item.quantity) : "",
       factoryId: item?.factoryId ?? "",
       transportCompanyId: item?.transportCompanyId ?? "",
-      status: item?.status ?? "",
       subUnit: item?.subUnit ?? "",
     },
   });
   const { errors } = form.formState;
-  const projectId = useWatch({ control: form.control, name: "projectId" });
+  const [projectId, quantityText] = useWatch({ control: form.control, name: ["projectId", "quantity"] });
+  // Calculated from the withdrawals, for the quantity as typed (the saved one while it isn't valid).
+  const issued = item?.issuedQuantity ?? 0;
+  const typedQuantity = checkDecimal(quantityText, 3) === "ok" ? parseDecimal(quantityText) : null;
+  const quantity = typedQuantity || item?.quantity;
+  const status = quantity === undefined ? "InProgress" : delegationStatusOf(quantity, issued);
+  // The server decides; shown while typing. An unchanged quantity is accepted even below an older overrun.
+  const quantityError =
+    item && quantity !== undefined && quantity < issued && quantity < item.quantity
+      ? `كمية التفويض يجب ألا تقل عن الكمية المنصرفة منه (${formatQuantity(issued)})`
+      : undefined;
   // The edited delegation's own names show even before the lists load.
   const lists = useDelegationLists(item, projectId);
 
@@ -207,7 +217,7 @@ export default function DelegationFormDialog({
           list={lists.materials}
           error={errors.materialId?.message}
         />
-        <QuantityField {...common} name="quantity" label="كمية التفويض" error={errors.quantity?.message} />
+        <QuantityField {...common} name="quantity" label="كمية التفويض" error={errors.quantity?.message ?? quantityError} />
         <ComboboxField
           {...common}
           name="factoryId"
@@ -224,14 +234,6 @@ export default function DelegationFormDialog({
           required
           error={errors.transportCompanyId?.message}
         />
-        <SelectField
-          {...common}
-          name="status"
-          label="موقف التفويض"
-          list={lists.statuses}
-          emptyLabel="اختر"
-          error={errors.status?.message}
-        />
         <ComboboxField
           {...common}
           name="subUnit"
@@ -239,6 +241,18 @@ export default function DelegationFormDialog({
           list={lists.subUnits}
           error={errors.subUnit?.message}
         />
+        <ReadOnlyField label="المنصرف من التصديق">
+          <QuantityText value={issued} />
+        </ReadOnlyField>
+        <ReadOnlyField label="الكمية المتبقية">
+          {quantity === undefined ? "—" : <QuantityText value={Math.max(0, subtractQuantity(quantity, issued))} />}
+        </ReadOnlyField>
+        <ReadOnlyField label="موقف التفويض">
+          <Badge variant={DELEGATION_STATUS_VARIANTS[status]}>{lists.statuses.nameOf(status) ?? "—"}</Badge>
+        </ReadOnlyField>
+        <p className="self-end text-xs text-muted-foreground sm:pb-3">
+          يتحدد الموقف والمنصرف تلقائيًا من البوالص المسجلة على التفويض في خامات الشركات.
+        </p>
       </form>
     </Modal>
   );

@@ -10,7 +10,7 @@ import type {
 import { api } from "../api";
 import { cleanParams } from "../queryParams";
 import { companyListTag } from "./companyApi";
-import { contractListTag } from "./contractApi";
+import { contractDetailsTag, contractListTag } from "./contractApi";
 import { projectListTag } from "./projectApi";
 
 const RESOURCE = "statements";
@@ -22,9 +22,15 @@ const contractListsTag = { type: "Statement" as const, id: "CONTRACT_LISTS" };
 const nameTags = [contractListTag, projectListTag, companyListTag];
 /**
  * A statement saved / deleted: the statements (both screens) and the contracts list (statement
- * counts, totals and the موقف المستخلص counters).
+ * counts, totals and the موقف المستخلص counters) and details (the totals behind نسب المنصرف and its limits).
  */
-const changeTags = (id?: string) => [listTag, contractListsTag, contractListTag, ...(id ? [itemTag(id)] : [])];
+const changeTags = (id?: string) => [
+  listTag,
+  contractListsTag,
+  contractListTag,
+  contractDetailsTag,
+  ...(id ? [itemTag(id)] : []),
+];
 
 /** المستخلصات (`/api/statements`): list with totals and status counts, export, meta, CRUD, attachments. */
 export const statementApi = api

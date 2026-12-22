@@ -5,6 +5,9 @@ import type { AuditFields, ListParams, PagedResult } from "./paged";
 /** Statuses and دفعة values with their Arabic labels, in order (`/api/statements/meta`). */
 export type StatementMeta = { statuses: ContractMetaItem[]; installments: ContractMetaItem[] };
 
+/** موقف المستخلص: تم الصرف / لم يتم الصرف (labels: `/api/statements/meta`). */
+export type StatementStatus = "Paid" | "Unpaid";
+
 /** مسار المستخلص: the dates ("yyyy-MM-dd" or null), in journey order. */
 export const STATEMENT_DATE_FIELDS = [
   "managementDate",
@@ -42,12 +45,20 @@ export type StatementItem = AuditFields &
     companyName: string;
     companyCommercialRegister: string | null;
     contractValue: number | null;
+    contractExecutedValue: number | null;
+    contractFinalInventoryValue: number | null;
+    /** إجمالي المنصرف: the amounts of all the contract's paid statements. */
+    contractSpentTotal: number;
+    /** نسب المنصرف (%) of the whole contract: calculated by the server; null when the divisor is missing or 0. */
+    spentOfContractPercent: number | null;
+    spentOfExecutedPercent: number | null;
+    spentOfFinalInventoryPercent: number | null;
     /** قيمة المستخلص. */
     amount: number;
     /** نسبة المستخلص من قيمة العقد (%): calculated by the server (never sent). */
     paymentPercent: number | null;
     /** دفعة (a meta `installments` value). */
-    installment: string | null;
+    installment: string;
     netPayment: number | null;
     /** الخامات: lines by material name. */
     materials: StatementMaterialLine[];
@@ -55,8 +66,8 @@ export type StatementItem = AuditFields &
     /** Sum of the line and legacy values. */
     materialsTotal: number | null;
     notes: string | null;
-    /** موقف المستخلص: calculated by the server from the dates (never sent). */
-    status: string;
+    /** موقف المستخلص: calculated by the server from تاريخ الصرف (never sent). */
+    status: StatementStatus;
     attachmentCount: number;
   };
 
@@ -95,6 +106,12 @@ export type SaveStatementRequest = Omit<
   | "companyName"
   | "companyCommercialRegister"
   | "contractValue"
+  | "contractExecutedValue"
+  | "contractFinalInventoryValue"
+  | "contractSpentTotal"
+  | "spentOfContractPercent"
+  | "spentOfExecutedPercent"
+  | "spentOfFinalInventoryPercent"
   | "paymentPercent"
   | "netPayment"
   | "materials"

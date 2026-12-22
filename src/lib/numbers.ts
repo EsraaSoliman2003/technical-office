@@ -37,6 +37,12 @@ export function parseDecimal(text: string): number | null {
 
 const amountFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/** part ÷ whole × 100, or null when either is missing or the whole is 0 (like the server, before rounding). */
+export function percentOf(part: number | null | undefined, whole: number | null | undefined) {
+  if (part === null || part === undefined || !whole) return null;
+  return (part / whole) * 100;
+}
+
 /** 220000000 → "220,000,000.00" (Latin digits, show with dir="ltr"). */
 export function formatAmount(value: number): string {
   return amountFormat.format(value);
