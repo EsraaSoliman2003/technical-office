@@ -405,19 +405,30 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
   // ---- حساب قيمة السلفة (nested dialog) ----
   const canWrite = useCanWrite();
   const advanceSheetButtonRef = useRef<HTMLButtonElement>(null);
-  // `requestedAmount`: this dialog's (maybe unsaved) قيمة السلفة when opened, pre-filled in the sheet.
+  // `values`: this dialog's (maybe unsaved) قيمة السلفة and موقف السلفة when opened, pre-filled in the sheet.
   const [advanceSheetDialog, setAdvanceSheetDialog] = useState<{
     sheet: AdvanceSheetItem | undefined;
-    requestedAmount: number | null;
+    values: { requestedAmount: number | null; advanceStatus: string };
   } | null>(null);
   const openAdvanceSheet = (sheet: AdvanceSheetItem | undefined) =>
-    setAdvanceSheetDialog({ sheet, requestedAmount: amountOf(form.getValues("advanceValue")) });
-  // The server set this contract's قيمة السلفة from the sheet, so a later
-  // contract save doesn't send the old قيمة السلفة back.
+    setAdvanceSheetDialog({
+      sheet,
+      values: {
+        requestedAmount: amountOf(form.getValues("advanceValue")),
+        advanceStatus: form.getValues("advanceStatus"),
+      },
+    });
+  // The server set this contract's قيمة السلفة and موقف السلفة from the sheet, so a later contract save doesn't send the
+  // old ones back.
   const applyAdvanceSheet = (sheet: AdvanceSheetItem) => {
     form.setValue("advanceValue", sheet.requestedAmount === null ? "" : formatAmount(sheet.requestedAmount));
+    form.setValue("advanceStatus", sheet.advanceStatus);
     if (savedRequestRef.current) {
-      savedRequestRef.current = { ...savedRequestRef.current, advanceValue: sheet.requestedAmount };
+      savedRequestRef.current = {
+        ...savedRequestRef.current,
+        advanceValue: sheet.requestedAmount,
+        advanceStatus: sheet.advanceStatus,
+      };
     }
   };
 
@@ -663,7 +674,7 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
             contractId={advanceSheetDialog.sheet ? undefined : contractId}
             fallbackFocusRef={advanceSheetButtonRef}
             onClose={() => setAdvanceSheetDialog(null)}
-            requestedAmount={advanceSheetDialog.requestedAmount}
+            contractValues={advanceSheetDialog.values}
             onSaved={applyAdvanceSheet}
             onOpenExisting={openAdvanceSheet}
           />

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { ADVANCE_COUNTER_STATUSES } from "@/components/contracts/labels";
-import { AmountText, LtrText, NotesCell, PercentText } from "@/components/list/cells";
+import { AmountText, LtrText, NotesCell } from "@/components/list/cells";
 import { auditColumns } from "@/components/list/columns";
 import { CounterFilterRow } from "@/components/list/CounterFilterRow";
 import { useCanWrite } from "@/components/list/formHelpers";
@@ -24,7 +24,7 @@ import { useContractMetaQuery } from "@/rtk/endpoints/contractApi";
 import { useAppDispatch } from "@/rtk/hooks";
 import type { AdvanceSheetFilters, AdvanceSheetItem, AdvanceSheetSortBy } from "@/types/advanceSheet";
 import AdvanceSheetFormDialog from "./AdvanceSheetFormDialog";
-import { advanceSheetLabel, EXCEEDS_ALLOWED_LABEL } from "./labels";
+import { advanceSheetLabel } from "./labels";
 
 const SORT_COLUMNS: readonly AdvanceSheetSortBy[] = [
   "contractNumber",
@@ -37,19 +37,6 @@ const SORT_COLUMNS: readonly AdvanceSheetSortBy[] = [
 type DialogState = { mode: "create" } | { mode: "edit"; sheet: AdvanceSheetItem } | null;
 
 const money = (value: number | null) => (value === null ? "—" : <span dir="ltr">{formatAmount(value)}</span>);
-const percent = (value: number | null) => (value === null ? "—" : <span dir="ltr">{formatAmount(value)}%</span>);
-
-/** السلفة with the "تتجاوز الحد المسموح" warning badge. */
-function RequestedCell({ item }: { item: AdvanceSheetItem }) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="font-semibold">
-        <AmountText value={item.requestedAmount} />
-      </span>
-      {item.exceedsAllowed && <Badge variant="danger">{EXCEEDS_ALLOWED_LABEL}</Badge>}
-    </div>
-  );
-}
 
 /** The business columns for طباعة / PDF (no audit / actions). */
 function printColumns(advanceStatuses: OptionList): PrintColumn<AdvanceSheetItem>[] {
@@ -57,17 +44,10 @@ function printColumns(advanceStatuses: OptionList): PrintColumn<AdvanceSheetItem
     { header: "رقم العقد", cell: (row) => <LtrText value={row.contractNumber} /> },
     { header: "بيان العقد", cell: (row) => row.contractName, multiline: true },
     {
-      header: "السلفة",
-      cell: (row) => (
-        <>
-          {money(row.requestedAmount)}
-          {row.exceedsAllowed && ` (${EXCEEDS_ALLOWED_LABEL})`}
-        </>
-      ),
+      header: "قيمة السلفة",
+      cell: (row) => money(row.requestedAmount),
     },
     { header: "موقف السلفة", cell: (row) => advanceStatuses.nameOf(row.advanceStatus) ?? row.advanceStatus },
-    { header: "الحد الاقصى المسموح", cell: (row) => money(row.maxAllowedRequest) },
-    { header: "نسبة اجمالي المنصرف", cell: (row) => percent(row.totalSpentPercent) },
   ];
 }
 
@@ -124,10 +104,10 @@ function AdvancesPageContent() {
       },
       {
         key: "requestedAmount",
-        header: "السلفة",
+        header: "قيمة السلفة",
         sortKey: "requestedAmount",
-        className: "whitespace-nowrap text-foreground",
-        cell: (item) => <RequestedCell item={item} />,
+        className: "whitespace-nowrap font-semibold text-foreground",
+        cell: (item) => <AmountText value={item.requestedAmount} />,
       },
       {
         key: "advanceStatus",
@@ -137,18 +117,6 @@ function AdvancesPageContent() {
         cell: (item) => (
           <Badge variant="primary">{advanceStatuses.nameOf(item.advanceStatus) ?? item.advanceStatus}</Badge>
         ),
-      },
-      {
-        key: "maxAllowedRequest",
-        header: "الحد الاقصى المسموح",
-        className: "whitespace-nowrap text-foreground",
-        cell: (item) => <AmountText value={item.maxAllowedRequest} />,
-      },
-      {
-        key: "totalSpentPercent",
-        header: "نسبة اجمالي المنصرف",
-        className: "whitespace-nowrap text-foreground",
-        cell: (item) => <PercentText value={item.totalSpentPercent} />,
       },
       ...auditColumns<AdvanceSheetItem, AdvanceSheetSortBy>({ createdAt: "createdAt", updatedAt: "updatedAt" }),
     ],
@@ -214,7 +182,7 @@ function AdvancesPageContent() {
       query={query}
       columns={columns}
       itemLabel={advanceSheetLabel}
-      minWidthClassName="min-w-[1300px]"
+      minWidthClassName="min-w-[1100px]"
       canWrite={canWrite}
       onAdd={() => setDialog({ mode: "create" })}
       onEdit={(sheet) => setDialog({ mode: "edit", sheet })}
