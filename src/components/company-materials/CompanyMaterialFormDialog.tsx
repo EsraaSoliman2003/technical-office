@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import { AttachmentUploadField } from "@/components/attachments/AttachmentUploadField";
 import { SavedAttachments } from "@/components/attachments/SavedAttachments";
 import { usePendingFiles, useWindowFileDropGuard } from "@/components/attachments/usePendingFiles";
+import { subtractQuantity } from "@/components/delegations/labels";
+import { QuantityText } from "@/components/list/cells";
 import { applyServerFieldErrors, isInTopDialog, useSaveShortcut } from "@/components/list/formHelpers";
 import { useListFallbackFocus } from "@/components/list/ListPage";
 import { ComboboxField, DecimalField, QuantityField, SelectField } from "@/components/form/fields";
@@ -16,7 +18,7 @@ import { useMaterialDetailsOptions } from "@/components/form/useMaterialDetailsO
 import { ReadOnlyField } from "@/components/form/FormSection";
 import { Button, Input, Modal, Textarea } from "@/components/ui";
 import { uploadAttachments } from "@/lib/attachmentTransfer";
-import { formatQuantity, parseDecimal } from "@/lib/numbers";
+import { checkDecimal, formatQuantity, parseDecimal } from "@/lib/numbers";
 import {
   companyMaterialApi,
   companyMaterialAttachmentsUrl,
@@ -28,7 +30,7 @@ import {
   useUpdateCompanyMaterialMutation,
 } from "@/rtk/endpoints/companyMaterialApi";
 import { useLookupOptionsQuery } from "@/rtk/endpoints/lookupApi";
-import { useDelegationOptionsQuery } from "@/rtk/endpoints/delegationApi";
+import { useDelegationOptionsQuery, useGetDelegationQuery } from "@/rtk/endpoints/delegationApi";
 import { useAppDispatch } from "@/rtk/hooks";
 import type {
   CompanyMaterialFilters,
@@ -164,9 +166,9 @@ export default function CompanyMaterialFormDialog({
     },
   });
   const { errors } = form.formState;
-  const [notes, projectId, materialId, cementType, cementSource] = useWatch({
+  const [notes, projectId, materialId, cementType, cementSource, delegationId, quantityText] = useWatch({
     control: form.control,
-    name: ["notes", "projectId", "materialId", "cementType", "cementSource"],
+    name: ["notes", "projectId", "materialId", "cementType", "cementSource", "delegationId", "quantity"],
   });
   const { kindOf, kind, ironDiameters, cementTypes, cementStations, cementSources } =
     useMaterialDetailsOptions(materialId, cementType, item);
@@ -177,6 +179,22 @@ export default function CompanyMaterialFormDialog({
     ownDelegation?.delegationId,
     ownDelegation?.delegationNumber
   );
+
+  // ---- The chosen delegation's balance: all its rows together can't take more than its quantity ----
+  const delegationQuery = useGetDelegationQuery(delegationId || skipToken, { refetchOnMountOrArgChange: true });
+  const delegation = delegationQuery.currentData;
+  const saved = details ?? item;
+  // What this row already takes from it (0 for a new row or another delegation).
+  const own = saved && saved.delegationId === delegationId ? saved.quantity : 0;
+  const otherIssued = delegation && subtractQuantity(delegation.issuedQuantity, own);
+  const available =
+    delegation && otherIssued !== undefined ? Math.max(0, subtractQuantity(delegation.quantity, otherIssued)) : undefined;
+  const typedQuantity = checkDecimal(quantityText, 3) === "ok" ? parseDecimal(quantityText) : null;
+  // Shown while typing; the server decides. A quantity that isn't raised is accepted even over the limit.
+  const overDelegation =
+    available !== undefined && typedQuantity !== null && typedQuantity > available && typedQuantity > own
+      ? `الكمية المطلوبة (${formatQuantity(typedQuantity)}) تتجاوز الكمية المتبقية من التفويض (${formatQuantity(available)})`
+      : undefined;
 
   const [saving, setSaving] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -410,7 +428,7 @@ export default function CompanyMaterialFormDialog({
             {...common}
             name="quantity"
             label={kind === "Iron" ? "الكمية بالطن" : "الكمية"}
-            error={errors.quantity?.message}
+            error={errors.quantity?.message ?? overDelegation}
           />
           <Input
             label="المهندس المستلم"
@@ -420,6 +438,22 @@ export default function CompanyMaterialFormDialog({
             {...form.register("receivingEngineer")}
           />
         </div>
+
+        {delegationId && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {(
+              [
+                ["كمية التفويض", delegation?.quantity],
+                ["المنصرف في البوالص الأخرى", otherIssued],
+                ["المتبقي المتاح لهذه البوليصة", available],
+              ] as const
+            ).map(([label, value]) => (
+              <ReadOnlyField key={label} label={label}>
+                {value !== undefined ? <QuantityText value={value} /> : delegationQuery.isError ? "—" : "جاري التحميل…"}
+              </ReadOnlyField>
+            ))}
+          </div>
+        )}
 
         <Textarea
           label="ملاحظات"

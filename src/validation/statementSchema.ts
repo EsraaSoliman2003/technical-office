@@ -36,8 +36,8 @@ export const getStatementSchema = () => {
     amount: decimalText("قيمة المستخلص مطلوبة", 2).refine((value) => (valueOf(value) ?? 1) > 0, {
       message: "قيمة المستخلص يجب أن تكون أكبر من صفر",
     }),
-    /** دفعة: "" = none. */
-    installment: z.string(),
+    /** دفعة: always one of the meta values. */
+    installment: z.string().min(1, { message: "الدفعة مطلوبة" }),
     notes: notesText(),
     ...dates,
     /** الخامات: a material of the contract (once) and its quantity (> 0, 3 decimals); the price is the contract's. */

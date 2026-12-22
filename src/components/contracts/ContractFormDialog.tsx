@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { skipToken } from "@reduxjs/toolkit/query";
@@ -12,11 +12,12 @@ import { CategoryAttachmentsField, uploadCategoryFiles } from "@/components/atta
 import { usePendingFiles, useWindowFileDropGuard, type PendingFiles } from "@/components/attachments/usePendingFiles";
 import { ComboboxField, DateField, DecimalField, SelectField } from "@/components/form/fields";
 import { FormSection as Section, ReadOnlyField } from "@/components/form/FormSection";
+import { PercentText } from "@/components/list/cells";
 import { applyServerFieldErrors, isInTopDialog, useCanWrite, useSaveShortcut } from "@/components/list/formHelpers";
 import { useListFallbackFocus } from "@/components/list/ListPage";
 import { Button, Input, Modal, Textarea } from "@/components/ui";
 import ContractStatementsSection from "@/components/statements/ContractStatementsSection";
-import { checkDecimal, formatAmount, formatQuantity, parseDecimal } from "@/lib/numbers";
+import { checkDecimal, formatAmount, formatQuantity, parseDecimal, percentOf } from "@/lib/numbers";
 import {
   contractApi,
   contractAttachmentsUrl,
@@ -52,6 +53,8 @@ import {
   CONTRACT_ATTACHMENT_LABELS,
   CONTRACT_DATE_LABELS,
   CONTRACT_VALUE_LABELS,
+  EXECUTED_PERCENT_LABEL,
+  FINAL_INVENTORY_PERCENT_LABEL,
   LAST_STAGE_VALUE_LABEL,
   contractValueOf,
 } from "./labels";
@@ -273,14 +276,25 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
     return list;
   }, [materialOptionsQuery.currentData, details]);
 
-  const [name, notes, battalionValue, managementValue, authorityValue] = useWatch({
+  const [name, notes, battalionValue, managementValue, authorityValue, executedValue, finalInventoryValue] = useWatch({
     control: form.control,
-    name: ["name", "notes", "battalionValue", "managementValue", "authorityValue"],
+    name: ["name", "notes", "battalionValue", "managementValue", "authorityValue", "executedValue", "finalInventoryValue"],
   });
   const previewValue = contractValueOf({
     battalionValue: amountOf(battalionValue),
     managementValue: amountOf(managementValue),
     authorityValue: amountOf(authorityValue),
+  });
+  // المنفذ على الطبيعة / الحصر الختامي: their % of the contract value; they limit the contract's statements.
+  const statementsTotal = details?.statementsTotal ?? contract?.statementsTotal ?? 0;
+  const limitFields = (
+    [
+      ["executedValue", executedValue, EXECUTED_PERCENT_LABEL],
+      ["finalInventoryValue", finalInventoryValue, FINAL_INVENTORY_PERCENT_LABEL],
+    ] as const
+  ).map(([field, text, percentLabel]) => {
+    const value = amountOf(text);
+    return { field, percentLabel, percent: percentOf(value, previewValue), exceeded: value !== null && value < statementsTotal };
   });
 
   const [saving, setSaving] = useState(false);
@@ -597,6 +611,35 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
                 </div>
                 <p className="text-xs text-muted-foreground">
                   قيمة آخر موقف للعقد = قيمة الهيئة، وإلا قيمة الادارة، وإلا قيمة الكتيبة.
+                </p>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {limitFields.map(({ field, percentLabel, percent, exceeded }) => (
+                    <Fragment key={field}>
+                      <div className="space-y-1.5">
+                        <DecimalField
+                          {...common}
+                          name={field}
+                          label={CONTRACT_VALUE_LABELS[field]}
+                          decimals={2}
+                          error={errors[field]?.message}
+                        />
+                        {exceeded && (
+                          <p role="status" className="text-xs text-amber-700">
+                            إجمالي مستخلصات العقد المسجلة ({formatAmount(statementsTotal)}) أكبر من هذه القيمة، ولن يمكن إضافة
+                            مستخلصات جديدة.
+                          </p>
+                        )}
+                      </div>
+                      <ReadOnlyField label={percentLabel}>
+                        <span className="font-bold text-foreground">
+                          <PercentText value={percent} />
+                        </span>
+                      </ReadOnlyField>
+                    </Fragment>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  النسبة = القيمة ÷ قيمة آخر موقف للعقد × 100. عند إدخال القيمة لا يمكن أن يتجاوزها إجمالي مستخلصات العقد.
                 </p>
                 <ContractMaterialsField
                   form={form}

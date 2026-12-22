@@ -10,6 +10,7 @@ import { AttachmentUploadField } from "@/components/attachments/AttachmentUpload
 import { SavedAttachments } from "@/components/attachments/SavedAttachments";
 import { usePendingFiles, useWindowFileDropGuard } from "@/components/attachments/usePendingFiles";
 import { ContractNumberField, ContractSummaryFields, useContractSummary } from "@/components/contracts/ContractSummary";
+import { CONTRACT_VALUE_LABELS } from "@/components/contracts/labels";
 import { ComboboxField, DateField, DecimalField, SelectField } from "@/components/form/fields";
 import { FormSection, ReadOnlyField } from "@/components/form/FormSection";
 import { AmountText, PercentText } from "@/components/list/cells";
@@ -18,7 +19,7 @@ import { useListFallbackFocus } from "@/components/list/ListPage";
 import { Badge, Button, Input, Modal, Textarea } from "@/components/ui";
 import { uploadAttachments } from "@/lib/attachmentTransfer";
 import { cn } from "@/lib/cn";
-import { checkDecimal, formatAmount, formatQuantity, parseDecimal } from "@/lib/numbers";
+import { checkDecimal, formatAmount, formatQuantity, parseDecimal, percentOf } from "@/lib/numbers";
 import { useGetContractQuery } from "@/rtk/endpoints/contractApi";
 import {
   statementApi,
@@ -47,7 +48,17 @@ import {
   type StatementFormValues,
   type StatementSchemaType,
 } from "@/validation/statementSchema";
-import { PAYMENT_PERCENT_LABEL, paymentPercentOf, STATEMENT_DATE_LABELS, STATEMENT_TEXT_LABELS } from "./labels";
+import {
+  DEFAULT_INSTALLMENT,
+  overContractValueMessage,
+  PAYMENT_PERCENT_LABEL,
+  SPENT_PERCENT_FIELDS,
+  SPENT_PERCENT_LABELS,
+  STATEMENT_DATE_LABELS,
+  STATEMENT_STATUS_VARIANTS,
+  STATEMENT_TEXT_LABELS,
+  statementStatusOf,
+} from "./labels";
 import { amountFromCents, materialCents, netPaymentCents } from "./materialPricing";
 import { overEstimateMessage, StatementMaterialsField, type StatementMaterialChoice } from "./StatementMaterialsField";
 import { useStatementLists } from "./useStatementLists";
@@ -74,6 +85,7 @@ const FORM_FIELDS = [
   ...STATEMENT_TEXT_FIELDS,
 ] as const;
 
+// تاريخ الرجوع isn't edited here; a saved one is sent back unchanged.
 const FORM_DATE_FIELDS = STATEMENT_DATE_FIELDS.filter((field) => field !== "completionReturnDate");
 
 const orNull = (value: string) => value || null;
@@ -88,7 +100,7 @@ function toRequest(values: StatementSchemaType): SaveStatementRequest {
   return {
     contractId: values.contractId,
     amount: parseDecimal(values.amount) ?? 0,
-    installment: orNull(values.installment),
+    installment: values.installment,
     notes: orNull(values.notes),
     materials: values.materials.map(({ materialId, quantity }) => ({ materialId, quantity: parseDecimal(quantity)! })),
     ...(Object.fromEntries(STATEMENT_DATE_FIELDS.map((field) => [field, orNull(values[field])])) as Record<
@@ -124,7 +136,7 @@ function defaultValuesOf(statement: StatementItem | undefined, contractId: strin
   return {
     contractId: statement?.contractId ?? contractId ?? "",
     amount: amountText(statement?.amount),
-    installment: statement?.installment ?? "",
+    installment: statement?.installment ?? DEFAULT_INSTALLMENT,
     notes: statement?.notes ?? "",
     materials: (statement?.materials ?? []).map(({ materialId, quantity }) => ({
       materialId,
@@ -153,13 +165,23 @@ const savedMaterialsOf = (statement?: StatementItem): SavedMaterials => ({
 /** A price as the text materialCents reads. */
 const priceText = (value: number) => value.toFixed(2);
 
-/** The server's نسبة المستخلص من قيمة العقد, valid while the amount and contract are the saved ones. */
-type SavedPercent = { value: number | null; amount: number; contractId: string };
+/**
+ * What this statement last saved: `percent` (نسبة المستخلص من قيمة العقد, valid while the amount and contract stay the
+ * same) and its part of the contract's totals (`paid`: also of إجمالي المنصرف).
+ */
+type SavedAmount = { percent: number | null; amount: number; contractId: string; paid: boolean };
+
+const savedAmountOf = (statement: StatementItem): SavedAmount => ({
+  percent: statement.paymentPercent,
+  amount: statement.amount,
+  contractId: statement.contractId,
+  paid: statement.paymentDate !== null,
+});
 
 /**
  * Add/edit a statement (المستخلص) in sections: بيانات العقد (from the chosen contract), حساب قيمة
  * المستخلص, مسار المستخلص, الخصومات والصرف and أخرى (with attachments). موقف المستخلص and نسبة
- * المستخلص من قيمة العقد are calculated by the server (a live preview of the percent until saved). Save
+ * المستخلص من قيمة العقد are calculated by the server (live previews until saved). Save
  * (button, Enter outside the text area, or F2 while this is the top dialog): create/update, then
  * upload the new files; a failed upload can be retried without creating the statement twice. Esc
  * closes. Works on its own (/statements) and on top of the contract dialog. Mount it only while open.
@@ -184,12 +206,9 @@ export default function StatementFormDialog({
   const [statementId, setStatementId] = useState<string | null>(statement?.id ?? null);
   const statementIdRef = useRef<string | null>(statement?.id ?? null);
   const savedRequestRef = useRef<SaveStatementRequest | null>(statement ? savedRequestOf(statement) : null);
-  // موقف المستخلص and نسبة المستخلص من قيمة العقد: the saved values, then the server's after each save.
-  const [status, setStatus] = useState<string | null>(statement?.status ?? null);
+  // نسبة المستخلص من قيمة العقد, the lines and totals: the saved values, then the server's after each save.
   const [savedMaterials, setSavedMaterials] = useState(() => savedMaterialsOf(statement));
-  const [savedPercent, setSavedPercent] = useState<SavedPercent | null>(
-    statement ? { value: statement.paymentPercent, amount: statement.amount, contractId: statement.contractId } : null
-  );
+  const [savedAmount, setSavedAmount] = useState(() => (statement ? savedAmountOf(statement) : null));
 
   const { currentData: details } = useGetStatementQuery(statementId ?? skipToken);
   const existing = details?.attachments;
@@ -202,10 +221,11 @@ export default function StatementFormDialog({
     defaultValues: defaultValuesOf(statement, fixedContractId),
   });
   const { errors } = form.formState;
-  const [contractId, amount, notes, materialRows] = useWatch({
+  const [contractId, amount, notes, materialRows, paymentDate] = useWatch({
     control: form.control,
-    name: ["contractId", "amount", "notes", "materials"],
+    name: ["contractId", "amount", "notes", "materials", "paymentDate"],
   });
+  const status = statementStatusOf(paymentDate);
 
   // ---- بيانات العقد: from the chosen contract (the edited statement's own copy until it loads) ----
   const contractInfo = useContractSummary(contractId, statement);
@@ -246,10 +266,21 @@ export default function StatementFormDialog({
 
   // ---- Live values ----
   const amountValue = amountOf(amount);
-  const percent =
-    savedPercent && savedPercent.amount === amountValue && savedPercent.contractId === contractId
-      ? savedPercent.value
-      : paymentPercentOf(amountValue, contractInfo.value);
+  const own = savedAmount?.contractId === contractId ? savedAmount : null;
+  const percent = own && own.amount === amountValue ? own.percent : percentOf(amountValue, contractInfo.value);
+  // نسب المنصرف and the limits: the contract's totals with this statement as it is now in the form.
+  const contract = contractInfo.contract;
+  const spentTotal = contract && contract.spentTotal - (own?.paid ? own.amount : 0) + (paymentDate ? (amountValue ?? 0) : 0);
+  const spentPercents = {
+    spentOfContractPercent: percentOf(spentTotal, contract?.contractValue),
+    spentOfExecutedPercent: percentOf(spentTotal, contract?.executedValue),
+    spentOfFinalInventoryPercent: percentOf(spentTotal, contract?.finalInventoryValue),
+  };
+  // Shown while typing; the server decides. An amount that isn't raised is accepted even over the limit.
+  const amountLimitError =
+    contract && amountValue !== null && !(own && amountValue <= own.amount)
+      ? overContractValueMessage(contract.statementsTotal - (own?.amount ?? 0) + amountValue, contract)
+      : undefined;
   const lineCents = (materialRows ?? []).map((row) => {
     const choice = materialChoices.find((item) => item.materialId === row.materialId);
     return choice ? materialCents(row.quantity, priceText(choice.unitPrice)) : null;
@@ -332,9 +363,8 @@ export default function StatementFormDialog({
           return;
         }
         savedRequestRef.current = request;
-        setStatus(result.data.status);
         setSavedMaterials(savedMaterialsOf(result.data));
-        setSavedPercent({ value: result.data.paymentPercent, amount: request.amount, contractId: request.contractId });
+        setSavedAmount(savedAmountOf(result.data));
         if (!id) {
           id = result.data.id;
           statementIdRef.current = id;
@@ -444,7 +474,7 @@ export default function StatementFormDialog({
               label="قيمة المستخلص"
               decimals={2}
               required
-              error={errors.amount?.message}
+              error={errors.amount?.message ?? amountLimitError}
             />
             <ReadOnlyField label={PAYMENT_PERCENT_LABEL}>
               <span className="font-semibold text-foreground">
@@ -456,7 +486,7 @@ export default function StatementFormDialog({
               name="installment"
               label="دفعة"
               list={lists.installments}
-              emptyLabel="بدون"
+              required
               error={errors.installment?.message}
             />
             <Input
@@ -467,6 +497,32 @@ export default function StatementFormDialog({
               {...form.register("specialist")}
             />
           </div>
+        </FormSection>
+
+        <FormSection title="نسب المنصرف من العقد">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {(
+              [
+                ["إجمالي المستخلصات المصروفة", spentTotal],
+                [CONTRACT_VALUE_LABELS.executedValue, contract?.executedValue],
+                [CONTRACT_VALUE_LABELS.finalInventoryValue, contract?.finalInventoryValue],
+              ] as const
+            ).map(([label, value]) => (
+              <ReadOnlyField key={label} label={label}>
+                {contract ? <AmountText value={value ?? null} /> : contractInfo.text(null)}
+              </ReadOnlyField>
+            ))}
+            {SPENT_PERCENT_FIELDS.map((field) => (
+              <ReadOnlyField key={field} label={SPENT_PERCENT_LABELS[field]}>
+                <span className="font-semibold text-foreground">
+                  {contract ? <PercentText value={spentPercents[field]} /> : contractInfo.text(null)}
+                </span>
+              </ReadOnlyField>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            تُحسب من إجمالي مستخلصات العقد التي لها تاريخ صرف، بما فيها هذا المستخلص.
+          </p>
         </FormSection>
 
         <FormSection title="مسار المستخلص">
@@ -481,13 +537,12 @@ export default function StatementFormDialog({
               />
             ))}
             <ReadOnlyField label="موقف المستخلص">
-              {status ? (
-                <Badge variant="primary">{lists.statuses.nameOf(status) ?? status}</Badge>
-              ) : (
-                <span className="text-muted-foreground">يُحسب بعد الحفظ</span>
-              )}
+              <Badge variant={STATEMENT_STATUS_VARIANTS[status]}>{lists.statuses.nameOf(status) ?? "—"}</Badge>
             </ReadOnlyField>
           </div>
+          <p className="text-xs text-muted-foreground">
+            يتحدد الموقف تلقائيًا من تاريخ الصرف: عند تسجيله يصبح المستخلص «تم الصرف»، وبدونه «لم يتم الصرف».
+          </p>
         </FormSection>
 
         <FormSection title="الخصومات والصرف">

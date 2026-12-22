@@ -18,7 +18,7 @@ import { useListState, type ListStateOptions } from "@/components/list/useListSt
 import { useOptionList, waitingForOptions } from "@/components/options/useOptionList";
 import { activeFilters, type PrintColumn } from "@/components/print/PrintView";
 import { usePrintExport } from "@/components/print/usePrintExport";
-import { Badge, type BadgeVariant } from "@/components/ui";
+import { Badge } from "@/components/ui";
 import { formatQuantity } from "@/lib/numbers";
 import { useContractOptionsQuery } from "@/rtk/endpoints/contractApi";
 import { delegationApi, useListDelegationsQuery, useRemoveDelegationMutation } from "@/rtk/endpoints/delegationApi";
@@ -27,7 +27,7 @@ import { useMaterialOptionsQuery, useProjectOptionsQuery } from "@/rtk/endpoints
 import { useAppDispatch } from "@/rtk/hooks";
 import type { DelegationItem, DelegationSortBy, DelegationStatus } from "@/types/delegation";
 import DelegationFormDialog from "./DelegationFormDialog";
-import { delegationLabel } from "./labels";
+import { DELEGATION_STATUS_VARIANTS, delegationLabel } from "./labels";
 import { useDelegationMetaLists } from "./useDelegationLists";
 
 const SORT_COLUMNS: readonly DelegationSortBy[] = [
@@ -40,13 +40,6 @@ const SORT_COLUMNS: readonly DelegationSortBy[] = [
   "createdAt",
   "updatedAt",
 ];
-
-const STATUS_VARIANTS: Record<DelegationStatus, BadgeVariant> = {
-  New: "neutral",
-  InProgress: "primary",
-  Completed: "success",
-  Cancelled: "danger",
-};
 
 const TOTAL_LABEL = "إجمالي كمية التفويض";
 
@@ -192,7 +185,7 @@ function DelegationsPageContent() {
       sortKey: "status",
       className: "whitespace-nowrap",
       cell: (item) => (
-        <Badge variant={STATUS_VARIANTS[item.status] ?? "neutral"}>{statusName(item.status)}</Badge>
+        <Badge variant={DELEGATION_STATUS_VARIANTS[item.status]}>{statusName(item.status)}</Badge>
       ),
     },
     {

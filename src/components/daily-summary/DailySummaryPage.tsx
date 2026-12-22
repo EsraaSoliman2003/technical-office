@@ -9,7 +9,6 @@ import { OptionFilter } from "@/components/list/OptionFilter";
 import { useListState, type ListStateOptions } from "@/components/list/useListState";
 import { useLabeledList, useOptionList, waitingForOptions } from "@/components/options/useOptionList";
 import PrintView, { activeFilters, type PrintColumn, type PrintJob } from "@/components/print/PrintView";
-import { isStatementCounterStatus } from "@/components/statements/labels";
 import { Button, EmptyState } from "@/components/ui";
 import { useCompanyOptionsQuery } from "@/rtk/endpoints/companyApi";
 import { formatAmount, formatQuantity } from "@/lib/numbers";
@@ -213,8 +212,7 @@ function DailySummaryContent() {
     ADVANCE_COUNTER_STATUSES.includes(option.value)
   );
   const visibleAdvanceTotal = sumOf(advanceCount, visibleAdvanceStatuses);
-  const visibleStatementStatuses = statementStatuses.options.filter(isStatementCounterStatus);
-  const visibleStatementTotal = sumOf(statementCount, visibleStatementStatuses);
+  const visibleStatementTotal = sumOf(statementCount, statementStatuses.options);
   const contractStatusTiles = counterStatusOptions(
     statuses.options,
     contractMeta.currentData?.stageStatuses,
@@ -272,7 +270,7 @@ function DailySummaryContent() {
     },
     {
       title: "موقف المستخلص",
-      skeletons: 7,
+      skeletons: 3,
       withValue: true,
       tiles: statementStatuses.ids && [
         {
@@ -284,7 +282,7 @@ function DailySummaryContent() {
           href: "/statements/",
           neutral: true,
         },
-        ...visibleStatementStatuses.map((option) => ({
+        ...statementStatuses.options.map((option) => ({
           key: option.value,
           label: option.label,
           count: statementCount?.(option.value).count,

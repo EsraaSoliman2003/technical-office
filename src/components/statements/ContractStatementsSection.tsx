@@ -16,7 +16,7 @@ import {
 import { useAppDispatch } from "@/rtk/hooks";
 import type { StatementItem } from "@/types/statement";
 import { getFailureMessage, isApiFailure, NO_PERMISSION_MESSAGE } from "@/utils/apiFailure";
-import { STATEMENT_DATE_LABELS, statementLabel } from "./labels";
+import { STATEMENT_DATE_LABELS, STATEMENT_STATUS_VARIANTS, statementLabel } from "./labels";
 import StatementAttachmentsDialog from "./StatementAttachmentsDialog";
 import StatementFormDialog from "./StatementFormDialog";
 import { useStatementLists } from "./useStatementLists";
@@ -95,13 +95,13 @@ export default function ContractStatementsSection({
         key: "status",
         header: "موقف المستخلص",
         className: "whitespace-nowrap",
-        cell: (item) => <Badge variant="primary">{statuses.nameOf(item.status) ?? item.status}</Badge>,
+        cell: (item) => <Badge variant={STATEMENT_STATUS_VARIANTS[item.status]}>{statuses.nameOf(item.status) ?? "—"}</Badge>,
       },
       {
         key: "installment",
         header: "دفعة",
         className: "whitespace-nowrap text-muted-foreground",
-        cell: (item) => (item.installment ? (installments.nameOf(item.installment) ?? item.installment) : "—"),
+        cell: (item) => installments.nameOf(item.installment) ?? item.installment,
       },
       {
         key: "completionReturnDate",

@@ -17,6 +17,8 @@ import { projectListTag } from "./projectApi";
 const RESOURCE = "contracts";
 const listTag = { type: "Contract" as const, id: "LIST" };
 const itemTag = (id: string) => ({ type: "Contract" as const, id });
+/** Every loaded contract's details: their statement totals change when a statement does. */
+export const contractDetailsTag = { type: "Contract" as const, id: "DETAILS" };
 /** Rows show project, company, project-type and (خامات العقد) material names: refetch when one is renamed. */
 const nameTags = [projectListTag, companyListTag, lookupChangedTag("project-types"), lookupChangedTag("materials")];
 
@@ -53,7 +55,7 @@ export const contractApi = api
 
       getContract: build.query<ContractDto, string>({
         query: (id) => ({ url: `${RESOURCE}/${id}` }),
-        providesTags: (_result, _error, id) => [itemTag(id), ...nameTags],
+        providesTags: (_result, _error, id) => [itemTag(id), contractDetailsTag, ...nameTags],
       }),
 
       createContract: build.mutation<ContractDto, SaveContractRequest>({
