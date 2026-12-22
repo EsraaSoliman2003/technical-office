@@ -93,6 +93,9 @@ export const {
   useRemoveStatementAttachmentMutation,
 } = statementApi;
 
+/** Cache tags to invalidate after an Excel import (as after adding a statement). */
+export const statementImportTags = changeTags();
+
 /** Cache tags to invalidate after uploading attachments to a statement (or when it is gone: 404). */
 export const statementAttachmentTags = (id: string) => [listTag, contractListsTag, itemTag(id)];
 

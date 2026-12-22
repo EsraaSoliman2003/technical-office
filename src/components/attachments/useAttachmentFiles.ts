@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { isImageType, isPdfType } from "@/lib/attachments";
 import { fetchAttachmentBlob } from "@/lib/attachmentTransfer";
+import { saveBlob } from "@/lib/saveBlob";
 import type { AttachmentDto } from "@/types/attachment";
 import { getFailureMessage, isApiFailure } from "@/utils/apiFailure";
 
@@ -12,18 +13,6 @@ export type AttachmentBusy = { id: string; action: "view" | "download" } | null;
 
 /** How long a PDF opened in a new tab keeps its object URL (the tab has loaded it by then). */
 const TAB_URL_LIFETIME_MS = 60_000;
-
-function saveBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName; // keeps the original (Arabic) name
-  link.rel = "noopener";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
-}
 
 /**
  * View / download attachments under `baseUrl` (e.g. `companies/{id}/attachments`). Files need the Bearer token, so they are fetched with

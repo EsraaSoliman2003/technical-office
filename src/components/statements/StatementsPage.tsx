@@ -19,11 +19,12 @@ import { OptionFilter } from "@/components/list/OptionFilter";
 import { SelectFilter } from "@/components/list/SelectFilter";
 import { useListState, type ListStateOptions } from "@/components/list/useListState";
 import { filterName, waitingForOptions, type OptionList } from "@/components/options/useOptionList";
+import ExcelImportActions from "@/components/excel/ExcelImportActions";
 import { activeFilters, type PrintColumn } from "@/components/print/PrintView";
 import { usePrintExport } from "@/components/print/usePrintExport";
 import { Badge } from "@/components/ui";
 import { formatAmount, formatDateOnly } from "@/lib/numbers";
-import { statementApi, useListStatementsQuery, useRemoveStatementMutation } from "@/rtk/endpoints/statementApi";
+import { statementApi, statementImportTags, useListStatementsQuery, useRemoveStatementMutation } from "@/rtk/endpoints/statementApi";
 import { useAppDispatch } from "@/rtk/hooks";
 import type { StatementFilters, StatementItem, StatementSortBy } from "@/types/statement";
 import { isStatementCounterStatus, PAYMENT_PERCENT_LABEL, statementLabel } from "./labels";
@@ -252,7 +253,21 @@ function StatementsPageContent() {
       onEdit={(statement) => setDialog({ mode: "edit", statement })}
       onDelete={(statement) => removeStatement(statement.id)}
       searchPlaceholder="بحث شامل"
-      headerActions={printer.button(print)}
+      headerActions={
+        <>
+          {printer.button(print)}
+          {canWrite && (
+            <ExcelImportActions
+              resource="statements"
+              title="المستخلصات"
+              onChanged={(imported) => {
+                dispatch(statementApi.util.invalidateTags(statementImportTags));
+                if (imported) list.showNewest();
+              }}
+            />
+          )}
+        </>
+      }
       topBar={
         statuses.loadError ? (
           <p className="text-sm text-danger">تعذر تحميل حالات المستخلصات</p>
