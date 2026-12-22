@@ -7,7 +7,7 @@ import {
   type StatementTextField,
 } from "@/types/statement";
 import { dateText, notesText, optionalText } from "./codeText";
-import { decimalText, optionalDecimalText, quantityText } from "./decimalText";
+import { decimalText, quantityText } from "./decimalText";
 
 /** Max length of المختص, موقف التامينات, جواب مركزية and التكويد. */
 export const MAX_STATEMENT_TEXT_LENGTH = 200;
@@ -35,10 +35,6 @@ export const getStatementSchema = () => {
     /** قيمة المستخلص: required, > 0. */
     amount: decimalText("قيمة المستخلص مطلوبة", 2).refine((value) => (valueOf(value) ?? 1) > 0, {
       message: "قيمة المستخلص يجب أن تكون أكبر من صفر",
-    }),
-    /** نسبة التنفيذ %: optional, 0–100. */
-    executionPercent: optionalDecimalText(2).refine((value) => (valueOf(value) ?? 0) <= 100, {
-      message: "النسبة يجب ألا تزيد عن 100",
     }),
     /** دفعة: "" = none. */
     installment: z.string(),

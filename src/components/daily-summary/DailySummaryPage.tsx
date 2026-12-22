@@ -290,7 +290,7 @@ function DailySummaryContent() {
           count: statementCount?.(option.value).count,
           value: statementCount?.(option.value).value,
           withValue: true,
-          href: href("/contracts/", { statementStatus: option.value, ...contractFilters }),
+          href: href("/statements/", { status: option.value }), // that page has no project / company filter
         })),
       ],
     },

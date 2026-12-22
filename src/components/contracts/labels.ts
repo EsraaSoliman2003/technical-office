@@ -60,5 +60,5 @@ export function counterStatusOptions(
   return options.filter(({ value }) => offered.has(value) || value === selected || (countOf?.(value) ?? 0) > 0);
 }
 
-/** The advance statuses shown as السلفة counters (like the old screen); labels come from `/meta`. */
+/** The advance statuses shown as السلفة counters (/advances and the home page); labels come from `/meta`. */
 export const ADVANCE_COUNTER_STATUSES: readonly string[] = ["Brigade", "Management", "Authority", "Central", "Completion"];

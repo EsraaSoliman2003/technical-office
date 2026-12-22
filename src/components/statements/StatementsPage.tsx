@@ -11,11 +11,11 @@ import {
   PercentText,
 } from "@/components/list/cells";
 import { auditColumns } from "@/components/list/columns";
+import { CounterFilterRow } from "@/components/list/CounterFilterRow";
 import { useCanWrite } from "@/components/list/formHelpers";
 import ListPage, { ListSuspense } from "@/components/list/ListPage";
 import type { ListColumn } from "@/components/list/ListTable";
 import { OptionFilter } from "@/components/list/OptionFilter";
-import { SegmentedFilter } from "@/components/list/SegmentedFilter";
 import { SelectFilter } from "@/components/list/SelectFilter";
 import { useListState, type ListStateOptions } from "@/components/list/useListState";
 import { filterName, waitingForOptions, type OptionList } from "@/components/options/useOptionList";
@@ -26,7 +26,7 @@ import { formatAmount, formatDateOnly } from "@/lib/numbers";
 import { statementApi, useListStatementsQuery, useRemoveStatementMutation } from "@/rtk/endpoints/statementApi";
 import { useAppDispatch } from "@/rtk/hooks";
 import type { StatementFilters, StatementItem, StatementSortBy } from "@/types/statement";
-import { statementLabel } from "./labels";
+import { isStatementCounterStatus, PAYMENT_PERCENT_LABEL, statementLabel } from "./labels";
 import StatementAttachmentsDialog from "./StatementAttachmentsDialog";
 import StatementFormDialog from "./StatementFormDialog";
 import { useStatementLists } from "./useStatementLists";
@@ -53,7 +53,7 @@ function printColumns(statuses: OptionList, installments: OptionList): PrintColu
     { header: "المختص", cell: (row) => row.specialist ?? "—" },
     { header: "تاريخ الصرف", cell: (row) => <span dir="ltr">{formatDateOnly(row.paymentDate)}</span> },
     {
-      header: "النسبة المؤوية للصرف",
+      header: PAYMENT_PERCENT_LABEL,
       cell: (row) => (row.paymentPercent === null ? "—" : <span dir="ltr">{formatAmount(row.paymentPercent)}%</span>),
     },
   ];
@@ -64,7 +64,14 @@ function StatementsPageContent() {
   const dispatch = useAppDispatch();
   const { contracts, statuses, installments } = useStatementLists();
 
-  // Contract ids / statuses / دفعة values not in their (loaded) lists are dropped from the URL.
+  // The statuses with a counter button (كتيبة … استيفاء); any other ?status= is dropped from the URL.
+  const counterStatuses = useMemo(() => statuses.options.filter(isStatementCounterStatus), [statuses.options]);
+  const counterIds = useMemo(
+    () => statuses.ids && counterStatuses.map((option) => option.value),
+    [statuses.ids, counterStatuses]
+  );
+
+  // Contract ids / دفعة values not in their (loaded) lists are dropped from the URL.
   const listOptions = useMemo<ListStateOptions<StatementSortBy>>(
     () => ({
       pageSize: 20,
@@ -73,11 +80,11 @@ function StatementsPageContent() {
       defaultSortDir: "desc",
       filterValues: {
         contractId: contracts.ids,
-        status: statuses.ids,
+        status: counterIds,
         installment: installments.ids,
       },
     }),
-    [contracts.ids, statuses.ids, installments.ids]
+    [contracts.ids, counterIds, installments.ids]
   );
   const list = useListState(listOptions);
   const filters: StatementFilters = {
@@ -156,7 +163,7 @@ function StatementsPageContent() {
   },
   {
     key: "paymentPercent",
-    header: "النسبة المؤوية للصرف",
+    header: PAYMENT_PERCENT_LABEL,
     className: "whitespace-nowrap text-foreground",
     cell: (item) => <PercentText value={item.paymentPercent} />,
   },
@@ -185,7 +192,7 @@ function StatementsPageContent() {
   }, [statusCounts]);
   const counterItems = [
     { value: null, label: "الكل", count: counts?.all },
-    ...statuses.options.map((option) => ({
+    ...counterStatuses.map((option) => ({
       value: option.value,
       label: option.label,
       count: counts?.of(option.value),
@@ -250,8 +257,8 @@ function StatementsPageContent() {
         statuses.loadError ? (
           <p className="text-sm text-danger">تعذر تحميل حالات المستخلصات</p>
         ) : (
-          <SegmentedFilter
-            label="تصفية حسب موقف المستخلص"
+          <CounterFilterRow
+            title="موقف المستخلص"
             items={counterItems}
             value={filters.status}
             onChange={(value) => list.setFilter("status", value)}

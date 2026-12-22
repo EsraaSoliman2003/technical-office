@@ -6,7 +6,7 @@ import { Plus, X } from "lucide-react";
 import { AmountText } from "@/components/list/cells";
 import { Badge, Button, Combobox, Input, type ComboboxOption } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { formatAmount } from "@/lib/numbers";
+import { checkDecimal, formatAmount, formatQuantity, parseDecimal } from "@/lib/numbers";
 import type { StatementLegacyMaterial } from "@/types/statement";
 import {
   MAX_STATEMENT_MATERIALS,
@@ -15,7 +15,23 @@ import {
 } from "@/validation/statementSchema";
 
 /** A material the statement can use: one of the contract's (خامات العقد), with the price its line takes. */
-export type StatementMaterialChoice = { materialId: string; name: string; unitPrice: number };
+export type StatementMaterialChoice = {
+  materialId: string;
+  name: string;
+  unitPrice: number;
+  /** الكمية التقديرية in the contract: the most one statement may take (null = no limit). */
+  maxQuantity: number | null;
+  /** The quantity this statement already has saved: always accepted, even above a later limit. */
+  savedQuantity: number | null;
+};
+
+/** The error of a typed quantity above the contract's الكمية التقديرية (undefined = fine or not a valid number yet). */
+export function overEstimateMessage(quantity: string, choice: StatementMaterialChoice | undefined) {
+  if (!choice || choice.maxQuantity === null || checkDecimal(quantity, 3) !== "ok") return undefined;
+  const value = parseDecimal(quantity);
+  if (value === null || value <= choice.maxQuantity || value === choice.savedQuantity) return undefined;
+  return `الكمية يجب ألا تتجاوز الكمية التقديرية في العقد (${formatQuantity(choice.maxQuantity)})`;
+}
 
 type StatementMaterialsFieldProps = {
   form: UseFormReturn<StatementFormValues, unknown, StatementSchemaType>;
@@ -23,6 +39,8 @@ type StatementMaterialsFieldProps = {
   choices: StatementMaterialChoice[];
   /** Each row's value (quantity × price, rounded like the API), null while the quantity is invalid. */
   values: (number | null)[];
+  /** Each row's "above الكمية التقديرية" error, if any. */
+  limitErrors: (string | undefined)[];
   /** خامات سابقة: read-only rows at the bottom, still counted in the total. */
   legacy: StatementLegacyMaterial[];
   /** إجمالي الخامات (lines + legacy). */
@@ -51,13 +69,14 @@ function NumberCell({ label, children, strong = false }: { label: string; childr
 
 /**
  * الخامات: one table of rows (material from the contract's خامات العقد + الكمية; سعر الوحدة is the contract's,
- * read-only, and the line value is calculated), then the خامات سابقة rows and the إجمالي الخامات footer. Rows are
+ * read-only, the contract's الكمية التقديرية is the most الكمية can be, and the line value is calculated), then the خامات سابقة rows and the إجمالي الخامات footer. Rows are
  * cards on small screens. A material chosen in one row is disabled in the others. Max 20 rows.
  */
 export function StatementMaterialsField({
   form,
   choices,
   values,
+  limitErrors,
   legacy,
   total,
   contractChosen,
@@ -81,6 +100,11 @@ export function StatementMaterialsField({
     }));
   const priceOf = (materialId: string | undefined) =>
     choices.find((choice) => choice.materialId === materialId)?.unitPrice ?? null;
+
+  const hintOf = (materialId: string | undefined) => {
+    const max = choices.find((choice) => choice.materialId === materialId)?.maxQuantity ?? null;
+    return max === null ? undefined : `الحد الأقصى: ${formatQuantity(max)}`;
+  };
 
   const full = fields.length >= MAX_STATEMENT_MATERIALS;
   const noChoices = contractChosen && !loading && !loadError && choices.length === 0;
@@ -175,7 +199,8 @@ export function StatementMaterialsField({
                   inputMode="decimal"
                   autoComplete="off"
                   readOnly={disabled}
-                  error={rowErrors?.quantity?.message}
+                  error={rowErrors?.quantity?.message ?? limitErrors[index]}
+                  hint={hintOf(rows?.[index]?.materialId)}
                   containerClassName="min-w-0"
                   {...register(`materials.${index}.quantity`)}
                 />

@@ -2,12 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { skipToken } from "@reduxjs/toolkit/query";
+import { ADVANCE_COUNTER_STATUSES } from "@/components/contracts/labels";
 import { AmountText, LtrText, NotesCell, PercentText } from "@/components/list/cells";
 import { auditColumns } from "@/components/list/columns";
+import { CounterFilterRow } from "@/components/list/CounterFilterRow";
 import { useCanWrite } from "@/components/list/formHelpers";
 import ListPage, { ListSuspense } from "@/components/list/ListPage";
 import type { ListColumn } from "@/components/list/ListTable";
-import { SegmentedFilter } from "@/components/list/SegmentedFilter";
 import { useListState, type ListStateOptions } from "@/components/list/useListState";
 import { useLabeledList, waitingForOptions, type OptionList } from "@/components/options/useOptionList";
 import { activeFilters, type PrintColumn } from "@/components/print/PrintView";
@@ -77,7 +78,15 @@ function AdvancesPageContent() {
   const meta = useContractMetaQuery();
   const advanceStatuses = useLabeledList(meta.currentData?.advanceStatuses, meta.isLoading, meta.isError);
 
-  // A status not in the (loaded) list is dropped from the URL.
+  // The statuses with a counter button (لواء … استيفاء); any other ?advanceStatus= is dropped from the URL.
+  const counterStatuses = useMemo(
+    () => advanceStatuses.options.filter((option) => ADVANCE_COUNTER_STATUSES.includes(option.value)),
+    [advanceStatuses.options]
+  );
+  const counterIds = useMemo(
+    () => advanceStatuses.ids && counterStatuses.map((option) => option.value),
+    [advanceStatuses.ids, counterStatuses]
+  );
   const listOptions = useMemo<ListStateOptions<AdvanceSheetSortBy>>(
     () => ({
       pageSize: 20,
@@ -85,9 +94,9 @@ function AdvancesPageContent() {
       defaultSortBy: "createdAt",
       defaultSortDir: "desc",
       ascendingFirst: ["contractNumber"],
-      filterValues: { advanceStatus: advanceStatuses.ids },
+      filterValues: { advanceStatus: counterIds },
     }),
-    [advanceStatuses.ids]
+    [counterIds]
   );
   const list = useListState(listOptions);
   const filters: AdvanceSheetFilters = { advanceStatus: list.filters.advanceStatus };
@@ -155,7 +164,7 @@ function AdvancesPageContent() {
   }, [statusCounts]);
   const counterItems = [
     { value: null, label: "الكل", count: counts?.all },
-    ...advanceStatuses.options.map((option) => ({
+    ...counterStatuses.map((option) => ({
       value: option.value,
       label: option.label,
       count: counts?.of(option.value),
@@ -216,8 +225,8 @@ function AdvancesPageContent() {
         advanceStatuses.loadError ? (
           <p className="text-sm text-danger">تعذر تحميل حالات السلفة</p>
         ) : (
-          <SegmentedFilter
-            label="تصفية حسب موقف السلفة"
+          <CounterFilterRow
+            title="السلفة"
             items={counterItems}
             value={filters.advanceStatus}
             onChange={(value) => list.setFilter("advanceStatus", value)}

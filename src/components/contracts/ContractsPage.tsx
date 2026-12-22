@@ -11,16 +11,14 @@ import {
   type ColumnFilterSpec,
 } from "@/components/list/columnFilters";
 import { auditColumns } from "@/components/list/columns";
+import { CounterFilterRow } from "@/components/list/CounterFilterRow";
 import { useCanWrite } from "@/components/list/formHelpers";
 import ListPage, { ListSuspense } from "@/components/list/ListPage";
 import type { ListColumn } from "@/components/list/ListTable";
-import { SegmentedFilter } from "@/components/list/SegmentedFilter";
 import { useListState, type ListStateOptions } from "@/components/list/useListState";
 import { waitingForOptions, type OptionList } from "@/components/options/useOptionList";
 import { activeFilters, type PrintColumn } from "@/components/print/PrintView";
 import { usePrintExport } from "@/components/print/usePrintExport";
-import { isStatementCounterStatus } from "@/components/statements/labels";
-import { useStatementLists } from "@/components/statements/useStatementLists";
 import { Badge } from "@/components/ui";
 import { formatAmount, formatDateOnly } from "@/lib/numbers";
 import { contractApi, useListContractsQuery, useRemoveContractMutation } from "@/rtk/endpoints/contractApi";
@@ -29,9 +27,9 @@ import type { ContractAttachmentCategory, ContractItem, ContractSortBy } from "@
 import ContractAttachmentsDialog from "./ContractAttachmentsDialog";
 import ContractFormDialog from "./ContractFormDialog";
 import {
-  ADVANCE_COUNTER_STATUSES,
   CONTRACT_ATTACHMENT_CATEGORIES,
   CONTRACT_ATTACHMENT_LABELS,
+  CONTRACT_DATE_LABELS,
   contractLabel,
   counterStatusOptions,
   LAST_STAGE_VALUE_LABEL,
@@ -78,6 +76,14 @@ function printColumns(
     { header: "موقف العقد", cell: (row) => statuses.nameOf(row.status) ?? row.status },
     { header: "مرحلة العقد", cell: (row) => (row.stage ? (stages.nameOf(row.stage) ?? row.stage) : "—") },
     { header: "تاريخ التسليم", cell: (row) => <span dir="ltr">{formatDateOnly(row.boqSubmissionDate)}</span> },
+    {
+      header: CONTRACT_DATE_LABELS.authoritySubmissionDate,
+      cell: (row) => <span dir="ltr">{formatDateOnly(row.authoritySubmissionDate)}</span>,
+    },
+    {
+      header: CONTRACT_DATE_LABELS.authorityReturnForCompletionDate,
+      cell: (row) => <span dir="ltr">{formatDateOnly(row.authorityReturnForCompletionDate)}</span>,
+    },
     { header: "موقف السلفة", cell: (row) => advanceStatuses.nameOf(row.advanceStatus) ?? row.advanceStatus },
     {
       header: "قيمة السلفة",
@@ -105,14 +111,6 @@ function ContractsPageContent() {
   const canWrite = useCanWrite();
   const dispatch = useAppDispatch();
   const { projects, companies, documentTypes, stages, statuses, stageStatuses, advanceStatuses } = useContractLists();
-  const { statuses: statementStatuses } = useStatementLists(undefined, { contracts: false });
-  // ?statementStatus= accepts only the statuses that have a counter button (undefined while meta loads).
-  const statementCounterIds = useMemo(
-    () =>
-      statementStatuses.ids &&
-      statementStatuses.options.filter((option) => isStatementCounterStatus(option)).map((option) => option.value),
-    [statementStatuses.ids, statementStatuses.options]
-  );
 
   // The column-header filters (sent to the server, so they cover every page, the counters, totals and print).
   const filterSpecs = useMemo<ColumnFilterSpec[]>(
@@ -163,21 +161,13 @@ function ContractsPageContent() {
       defaultSortDir: "desc",
       ascendingFirst: ["contractNumber", "name", "projectName", "companyName"],
       multiValueFilters: headerFilters.multiValueFilters,
-      filterValues: {
-        ...headerFilters.filterValues,
-        statementStatus: statementCounterIds,
-      },
+      filterValues: headerFilters.filterValues,
     };
-  }, [filterSpecs, statementCounterIds]);
+  }, [filterSpecs]);
   const list = useListState(listOptions);
   const filters = columnFilters(list, filterSpecs);
-  const counterFilters = {
-    statementStatus: list.filters.statementStatus,
-  };
-  const waiting = waitingForOptions([...filters.waiting, [counterFilters.statementStatus, statementStatuses]]);
-  const listQuery = useListContractsQuery(
-    waiting ? skipToken : { ...list.params, ...filters.params, ...counterFilters }
-  );
+  const waiting = waitingForOptions(filters.waiting);
+  const listQuery = useListContractsQuery(waiting ? skipToken : { ...list.params, ...filters.params });
   // Show the loading skeleton while waiting.
   const query = { ...listQuery, isFetching: listQuery.isFetching || waiting };
   const [removeContract] = useRemoveContractMutation();
@@ -258,6 +248,18 @@ function ContractsPageContent() {
       cell: (item) => <DateOnlyText value={item.boqSubmissionDate} />,
     },
     {
+      key: "authoritySubmissionDate",
+      header: CONTRACT_DATE_LABELS.authoritySubmissionDate,
+      className: "whitespace-nowrap text-muted-foreground",
+      cell: (item) => <DateOnlyText value={item.authoritySubmissionDate} />,
+    },
+    {
+      key: "authorityReturnForCompletionDate",
+      header: CONTRACT_DATE_LABELS.authorityReturnForCompletionDate,
+      className: "whitespace-nowrap text-muted-foreground",
+      cell: (item) => <DateOnlyText value={item.authorityReturnForCompletionDate} />,
+    },
+    {
       key: "advanceStatus",
       header: "موقف السلفة",
       headerControl: header("advanceStatus"),
@@ -325,54 +327,6 @@ function ContractsPageContent() {
     })),
   ];
 
-  // ---- السلفة counters ----
-  const advanceCounts = listQuery.data?.advanceCounts;
-  const advanceCountOf = useMemo(() => {
-    if (!advanceCounts) return undefined;
-    const byStatus = new Map(advanceCounts.statuses.map((entry) => [entry.status, entry.count]));
-    return (status: string) => byStatus.get(status) ?? 0;
-  }, [advanceCounts]);
-  const visibleAdvanceStatuses = advanceStatuses.options.filter((option) =>
-    ADVANCE_COUNTER_STATUSES.includes(option.value)
-  );
-  const visibleAdvanceTotal = advanceCountOf
-    ? visibleAdvanceStatuses.reduce((total, option) => total + advanceCountOf(option.value), 0)
-    : undefined;
-  const advanceItems = [
-    { value: null, label: "الكل", count: visibleAdvanceTotal },
-    ...visibleAdvanceStatuses.map((option) => ({
-      value: option.value,
-      label: option.label,
-      count: advanceCountOf?.(option.value),
-    })),
-  ];
-  const advanceChoice = singleChoiceOf(list, "advanceStatus");
-  const chooseAdvance = (value: string | null) =>
-    list.setFilter("advanceStatus", value === advanceChoice ? null : value);
-
-  // ---- موقف المستخلص counters (third row): كتيبة · لواء · ادارة · هيئة · مركزية · استيفاء ----
-  // ?statementStatus= (click again → clear); counts from the page, the last ones kept while loading.
-  const statementCounts = listQuery.data?.statementCounts;
-  const statementCountOf = useMemo(() => {
-    if (!statementCounts) return undefined;
-    const byStatus = new Map(statementCounts.statuses.map((entry) => [entry.status, entry.count]));
-    return (status: string) => byStatus.get(status) ?? 0;
-  }, [statementCounts]);
-  const visibleStatementStatuses = statementStatuses.options.filter(isStatementCounterStatus);
-  const visibleStatementTotal = statementCountOf
-    ? visibleStatementStatuses.reduce((total, option) => total + statementCountOf(option.value), 0)
-    : undefined;
-  const statementItems = [
-    { value: null, label: "الكل", count: visibleStatementTotal },
-    ...visibleStatementStatuses.map((option) => ({
-      value: option.value,
-      label: option.label,
-      count: statementCountOf?.(option.value),
-    })),
-  ];
-  const chooseStatementStatus = (value: string | null) =>
-    list.setFilter("statementStatus", value === counterFilters.statementStatus ? null : value);
-
   // ---- طباعة / PDF: all rows for the current filters and sort → print view ----
   const printer = usePrintExport<ContractItem>();
   const print = () =>
@@ -386,7 +340,6 @@ function ContractsPageContent() {
               sortBy: list.sortBy,
               sortDir: list.sortDir,
               ...filters.params,
-              ...counterFilters,
             },
             { subscribe: false, forceRefetch: true }
           )
@@ -395,12 +348,6 @@ function ContractsPageContent() {
         title: "العقود",
         filters: activeFilters([
           ...filters.printFilters,
-          [
-            "موقف المستخلص",
-            counterFilters.statementStatus
-              ? (statementStatuses.nameOf(counterFilters.statementStatus) ?? counterFilters.statementStatus)
-              : undefined,
-          ],
           ["البحث", list.search ? `"${list.search}"` : undefined],
         ]),
         columns: printColumns(documentTypes, stages, statuses, advanceStatuses),
@@ -423,7 +370,7 @@ function ContractsPageContent() {
       query={query}
       columns={columns}
       itemLabel={contractLabel}
-      minWidthClassName="min-w-[2400px]"
+      minWidthClassName="min-w-[2700px]"
       canWrite={canWrite}
       onAdd={() => setDialog({ mode: "create" })}
       onEdit={(contract) => setDialog({ mode: "edit", contract })}
@@ -434,39 +381,12 @@ function ContractsPageContent() {
         statuses.loadError ? (
           <p className="text-sm text-danger">تعذر تحميل حالات العقود</p>
         ) : (
-          <div className="flex flex-col items-start gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold text-foreground">موقف العقد</span>
-              <SegmentedFilter
-                label="تصفية حسب موقف العقد"
-                items={counterItems}
-                value={singleChoiceOf(list, "status")}
-                onChange={(value) => list.setFilter("status", value)}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold text-foreground">السلفة</span>
-              <SegmentedFilter
-                label="تصفية حسب السلفة"
-                items={advanceItems}
-                value={advanceChoice}
-                onChange={chooseAdvance}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold text-foreground">موقف المستخلص</span>
-              {statementStatuses.loadError ? (
-                <p className="text-sm text-danger">تعذر تحميل حالات المستخلصات</p>
-              ) : (
-                <SegmentedFilter
-                  label="تصفية حسب موقف المستخلص"
-                  items={statementItems}
-                  value={counterFilters.statementStatus}
-                  onChange={chooseStatementStatus}
-                />
-              )}
-            </div>
-          </div>
+          <CounterFilterRow
+            title="موقف العقد"
+            items={counterItems}
+            value={singleChoiceOf(list, "status")}
+            onChange={(value) => list.setFilter("status", value)}
+          />
         )
       }
       countLabel="عدد العقود"
@@ -516,7 +436,7 @@ function ContractsPageContent() {
   );
 }
 
-/** العقود (/contracts): status / السلفة / المستخلص counters, column filters, totals, print, add/edit. */
+/** العقود (/contracts): موقف العقد counters, column filters, totals, print, add/edit. */
 export default function ContractsPage() {
   return (
     <ListSuspense>
