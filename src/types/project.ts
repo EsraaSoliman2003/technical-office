@@ -4,7 +4,8 @@ import type { AuditFields, ColumnFilterParams, ListParams } from "./paged";
 /** دراسة / جاري التنفيذ / منتهي */
 export type ProjectStatus = "Study" | "InProgress" | "Completed";
 
-export type ProjectAttachmentCategory = "materials" | "offers";
+/** The API also has "materials" (خامات): no longer shown or uploaded; files saved before stay on the server. */
+export type ProjectAttachmentCategory = "offers";
 
 export type ProjectMaterialDto = { materialId: string; materialName: string; value: number };
 
@@ -32,7 +33,7 @@ export type ProjectListItemDto = AuditFields & {
   delegationNumber: string | null;
 };
 
-export type ProjectAttachmentDto = AttachmentDto & { category: ProjectAttachmentCategory };
+export type ProjectAttachmentDto = AttachmentDto & { category: ProjectAttachmentCategory | "materials" };
 
 export type ProjectDto = ProjectListItemDto & { attachments: ProjectAttachmentDto[] };
 

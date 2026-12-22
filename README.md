@@ -77,7 +77,7 @@ src/
     options/           options endpoints → dropdown lists (+ filter helpers)
     print/             in-app A4 print view + export → print flow (طباعة / PDF)
     companies/         الشركات screen (/data/companies/): name, السجل التجاري, الموبايل, attachments; own add/edit form
-    projects/          المشاريع screen (/data/projects/): project fields, الخامات, attachments per category; own form. A
+    projects/          المشاريع screen (/data/projects/): project fields and the العروض attachments; own form, which also holds الخامات (approved quantities, not shown in the table). A
                        project's saved الشركة / التفويض links are no longer shown but an edit sends them back unchanged
     company-materials/ خامات الشركات screen: dropdown filters, total quantity, print / PDF view
     material-deliveries/ خامات المشاريع screen (one row per delivery): filters, totals panel, print

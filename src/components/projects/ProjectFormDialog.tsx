@@ -1,17 +1,13 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, type RefObject } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { AlertTriangle, X } from "lucide-react";
 import { toast } from "sonner";
 import { CategoryAttachmentsField, uploadCategoryFiles } from "@/components/attachments/categories";
-import {
-  usePendingFiles,
-  useWindowFileDropGuard,
-  type PendingFiles,
-} from "@/components/attachments/usePendingFiles";
+import { usePendingFiles, useWindowFileDropGuard } from "@/components/attachments/usePendingFiles";
 import { applyServerFieldErrors, isInTopDialog, useSaveShortcut } from "@/components/list/formHelpers";
 import { useListFallbackFocus } from "@/components/list/ListPage";
 import { Button, Input, Modal } from "@/components/ui";
@@ -101,10 +97,10 @@ function formatOnBlur(form: ReturnType<typeof useForm<ProjectSchemaType>>, name:
 }
 
 /**
- * Add/edit a project: fields, الخامات rows, and attachments in two categories (خامات / العروض). Its company has its
+ * Add/edit a project: fields, الخامات rows (approved quantities) and the العروض attachments. Its company has its
  * own page; the project's saved الشركة / التفويض links are kept as they are (see HiddenLinks).
- * Save (button, Enter or F2): create/update the project, then upload each category's new files
- * (one request per category). If an upload fails, the dialog stays open in edit mode so it can be
+ * Save (button, Enter or F2): create/update the project, then upload the new files.
+ * If an upload fails, the dialog stays open in edit mode so it can be
  * retried; the project is never created twice. Esc closes. Mount it only while open.
  */
 export default function ProjectFormDialog({ project, onClose, onCreated }: ProjectFormDialogProps) {
@@ -163,21 +159,13 @@ export default function ProjectFormDialog({ project, onClose, onCreated }: Proje
 
   const existingOf = (category: ProjectAttachmentCategory) =>
     details?.attachments.filter((attachment) => attachment.category === category);
-  const materialsFiles = usePendingFiles({
-    existingCount: existingOf("materials")?.length ?? project?.attachmentCounts.materials ?? 0,
-    disabled: saving,
-  });
   const offersFiles = usePendingFiles({
     existingCount: existingOf("offers")?.length ?? project?.attachmentCounts.offers ?? 0,
     disabled: saving,
   });
-  const filesOf: Record<ProjectAttachmentCategory, PendingFiles> = { materials: materialsFiles, offers: offersFiles };
-  const materialsPickRef = useRef<HTMLButtonElement>(null);
+  const filesOf = { offers: offersFiles };
   const offersPickRef = useRef<HTMLButtonElement>(null);
-  const pickRefOf: Record<ProjectAttachmentCategory, RefObject<HTMLButtonElement | null>> = {
-    materials: materialsPickRef,
-    offers: offersPickRef,
-  };
+  const pickRefOf = { offers: offersPickRef };
 
   // ---- Save ----
   /** 400/409: under the fields and the الخامات rows; returns false if nothing could be shown. */
