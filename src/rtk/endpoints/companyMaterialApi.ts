@@ -89,6 +89,9 @@ export const {
   useRemoveCompanyMaterialAttachmentMutation,
 } = companyMaterialApi;
 
+/** Cache tags to invalidate after an Excel import. */
+export const companyMaterialImportTags = [listTag];
+
 /** Cache tags to invalidate after uploading attachments to a record. */
 export const companyMaterialAttachmentTags = (id: string) => [listTag, itemTag(id)];
 

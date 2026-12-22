@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { skipToken } from "@reduxjs/toolkit/query";
@@ -8,14 +8,12 @@ import { AlertTriangle, FileSearch } from "lucide-react";
 import { toast } from "sonner";
 import { ContractNumberField, ContractSummaryFields, useContractSummary } from "@/components/contracts/ContractSummary";
 import { ComboboxField, DateField, DecimalField, SelectField } from "@/components/form/fields";
-import { FormSection, ReadOnlyField } from "@/components/form/FormSection";
-import { AmountText, PercentText } from "@/components/list/cells";
+import { FormSection } from "@/components/form/FormSection";
 import { applyServerFieldErrors, isInTopDialog, useSaveShortcut } from "@/components/list/formHelpers";
 import { useListFallbackFocus } from "@/components/list/ListPage";
 import { useLabeledList, useOptionList } from "@/components/options/useOptionList";
 import { Button, Input, Modal } from "@/components/ui";
-import { cn } from "@/lib/cn";
-import { formatAmount, formatQuantity, parseDecimal } from "@/lib/numbers";
+import { formatAmount, parseDecimal } from "@/lib/numbers";
 import {
   advanceSheetApi,
   advanceSheetGoneTags,
@@ -24,25 +22,15 @@ import {
   useGetContractAdvanceSheetQuery,
   useUpdateAdvanceSheetMutation,
 } from "@/rtk/endpoints/advanceSheetApi";
-import { useContractOptionsQuery } from "@/rtk/endpoints/contractApi";
+import { useContractMetaQuery, useContractOptionsQuery } from "@/rtk/endpoints/contractApi";
 import { useAppDispatch } from "@/rtk/hooks";
-import {
-  ADVANCE_SHEET_CALCULATED_FIELDS,
-  ADVANCE_SHEET_MONEY_FIELDS,
-  ADVANCE_SHEET_QUANTITY_FIELDS,
-  type AdvanceSheetItem,
-  type AdvanceSheetMoneyField,
-  type AdvanceSheetQuantityField,
-  type SaveAdvanceSheetRequest,
-} from "@/types/advanceSheet";
+import type { AdvanceSheetItem, SaveAdvanceSheetRequest } from "@/types/advanceSheet";
 import { getFailureMessage, isApiFailure, NO_PERMISSION_MESSAGE, type ApiFailure } from "@/utils/apiFailure";
 import {
   getAdvanceSheetSchema,
   type AdvanceSheetFormValues,
   type AdvanceSheetSchemaType,
 } from "@/validation/advanceSheetSchema";
-import { calculateAdvance, type AdvanceResults } from "./calc";
-import { ADVANCE_CALC_ROWS, type AdvanceCalcRow } from "./labels";
 
 type AdvanceSheetFormDialogProps = {
   /** Sheet to edit (its contract can't change); omit to add a new one. */
@@ -59,99 +47,52 @@ type AdvanceSheetFormDialogProps = {
   /** Adding, and the chosen contract already has a sheet: open that one instead. */
   onOpenExisting?: (sheet: AdvanceSheetItem) => void;
   /**
-   * Pre-fills قيمة الدفعة المطلوب صرفها تحت الحساب (e.g. the contract dialog's unsaved قيمة السلفة);
-   * null / undefined = the sheet's own value (or empty).
+   * Opened from the contract dialog: its (maybe unsaved) قيمة السلفة and موقف السلفة. They win over the saved ones, except
+   * an empty amount.
    */
-  requestedAmount?: number | null;
+  contractValues?: { requestedAmount: number | null; advanceStatus: string };
 };
 
 const FORM_FIELDS = [
   "contractId",
-  "executionPercent",
+  "requestedAmount",
+  "advanceStatus",
   "siteReceiptDate",
   "prices",
   "executionDuration",
-  ...ADVANCE_SHEET_MONEY_FIELDS,
-  ...ADVANCE_SHEET_QUANTITY_FIELDS,
 ] as const;
 
 const orNull = (value: string) => value || null;
-const textOf = (value: number | null | undefined, format: (value: number) => string) =>
-  value === null || value === undefined ? "" : format(value);
+const amountText = (value: number | null | undefined) =>
+  value === null || value === undefined ? "" : formatAmount(value);
 
-/** The save body from the field texts (also used, unvalidated, to tell whether the form still matches the save). */
-function toRequest(values: AdvanceSheetFormValues): SaveAdvanceSheetRequest {
+function toRequest(values: AdvanceSheetSchemaType): SaveAdvanceSheetRequest {
   return {
     contractId: values.contractId,
-    executionPercent: parseDecimal(values.executionPercent),
+    requestedAmount: parseDecimal(values.requestedAmount),
+    advanceStatus: values.advanceStatus,
     siteReceiptDate: orNull(values.siteReceiptDate),
     prices: orNull(values.prices),
-    executionDuration: orNull((values.executionDuration ?? "").trim()),
-    ...(Object.fromEntries(ADVANCE_SHEET_MONEY_FIELDS.map((field) => [field, parseDecimal(values[field])])) as Record<
-      AdvanceSheetMoneyField,
-      number | null
-    >),
-    ...(Object.fromEntries(
-      ADVANCE_SHEET_QUANTITY_FIELDS.map((field) => [field, parseDecimal(values[field])])
-    ) as Record<AdvanceSheetQuantityField, number | null>),
+    executionDuration: orNull(values.executionDuration),
   };
 }
 
 function defaultValuesOf(sheet: AdvanceSheetItem | undefined, contractId: string | undefined): AdvanceSheetFormValues {
   return {
     contractId: sheet?.contractId ?? contractId ?? "",
-    executionPercent: textOf(sheet?.executionPercent, formatAmount),
+    requestedAmount: amountText(sheet?.requestedAmount),
+    advanceStatus: sheet?.advanceStatus ?? "",
     siteReceiptDate: sheet?.siteReceiptDate ?? "",
     prices: sheet?.prices ?? "",
     executionDuration: sheet?.executionDuration ?? "",
-    ...(Object.fromEntries(
-      ADVANCE_SHEET_MONEY_FIELDS.map((field) => [field, textOf(sheet?.[field], formatAmount)])
-    ) as Record<AdvanceSheetMoneyField, string>),
-    ...(Object.fromEntries(
-      ADVANCE_SHEET_QUANTITY_FIELDS.map((field) => [field, textOf(sheet?.[field], formatQuantity)])
-    ) as Record<AdvanceSheetQuantityField, string>),
   };
-}
-
-/** The server's calculated values, valid while the form and the contract value are as saved. */
-type SavedResults = { key: string; contractValue: number | null | undefined; results: AdvanceResults };
-
-function savedResultsOf(sheet: AdvanceSheetItem): SavedResults {
-  const results = Object.fromEntries(ADVANCE_SHEET_CALCULATED_FIELDS.map((field) => [field, sheet[field]])) as Omit<
-    AdvanceResults,
-    "exceedsAllowed" | "allowedNegative"
-  >;
-  return {
-    key: JSON.stringify(requestOfSheet(sheet)),
-    contractValue: sheet.contractValue,
-    results: {
-      ...results,
-      exceedsAllowed: sheet.exceedsAllowed,
-      allowedNegative: sheet.maxAllowedRequest !== null && sheet.maxAllowedRequest < 0,
-    },
-  };
-}
-
-function requestOfSheet(sheet: AdvanceSheetItem): SaveAdvanceSheetRequest {
-  return toRequest(defaultValuesOf(sheet, undefined));
-}
-
-/** A calculated value (read-only, grey): money or a percentage, "—" when it can't be calculated. */
-function CalcValue({ label, value, percent }: { label: string; value: number | null; percent?: boolean }) {
-  return (
-    <ReadOnlyField label={label}>
-      <span className={cn("font-semibold", value !== null && value < 0 ? "text-danger" : "text-foreground")}>
-        {percent ? <PercentText value={value} /> : <AmountText value={value} />}
-      </span>
-    </ReadOnlyField>
-  );
 }
 
 /**
- * Add/edit an advance sheet (حساب قيمة السلفة) in the old layout: بيانات العقد, حساب قيمة السلفة (two
- * columns, inputs white and calculated values grey, with a live preview; the server's values after
- * save) and بيانات عامة. A contract has one sheet: when adding, a contract that already has one
- * offers to open it (and the server answers 409). Save (button, Enter or F2 while this is the top
+ * Add/edit an advance (السلفة): بيانات العقد, حساب قيمة السلفة (قيمة السلفة and موقف السلفة, both saved on the contract) and
+ * بيانات عامة. Adding starts from the chosen contract's own amount and status, so a save never resets them unseen. A
+ * contract has one advance: when adding, a contract that already has one offers to open it (and the server answers
+ * 409). Save (button, Enter or F2 while this is the top
  * dialog). Esc closes. Works on /advances and on top of the contract dialog. Mount it only while open.
  */
 export default function AdvanceSheetFormDialog({
@@ -162,7 +103,7 @@ export default function AdvanceSheetFormDialog({
   onCreated,
   onSaved,
   onOpenExisting,
-  requestedAmount,
+  contractValues,
 }: AdvanceSheetFormDialogProps) {
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
@@ -174,6 +115,12 @@ export default function AdvanceSheetFormDialog({
 
   const meta = useAdvanceSheetMetaQuery();
   const prices = useLabeledList(meta.currentData?.prices, meta.isLoading, meta.isError);
+  const contractMeta = useContractMetaQuery();
+  const advanceStatuses = useLabeledList(
+    contractMeta.currentData?.advanceStatuses,
+    contractMeta.isLoading,
+    contractMeta.isError
+  );
   const contracts = useOptionList(useContractOptionsQuery(undefined, { skip: contractLocked }));
   const [createSheet] = useCreateAdvanceSheetMutation();
   const [updateSheet] = useUpdateAdvanceSheetMutation();
@@ -182,14 +129,14 @@ export default function AdvanceSheetFormDialog({
     resolver: zodResolver(getAdvanceSheetSchema()),
     defaultValues: {
       ...defaultValuesOf(sheet, fixedContractId),
-      ...(requestedAmount !== null && requestedAmount !== undefined
-        ? { requestedAmount: formatAmount(requestedAmount) }
-        : {}),
+      ...(contractValues && {
+        advanceStatus: contractValues.advanceStatus,
+        requestedAmount: amountText(contractValues.requestedAmount ?? sheet?.requestedAmount),
+      }),
     },
   });
   const { errors } = form.formState;
-  const values = useWatch({ control: form.control }) as AdvanceSheetFormValues;
-  const contractId = values.contractId ?? "";
+  const contractId = useWatch({ control: form.control, name: "contractId" });
 
   // ---- بيانات العقد ----
   const summary = useContractSummary(contractId, sheet);
@@ -198,16 +145,15 @@ export default function AdvanceSheetFormDialog({
     !isEdit && contractId ? contractId : skipToken
   );
 
-  // ---- حساب قيمة السلفة: live, or the server's values while nothing changed since the save ----
-  const [savedResults] = useState<SavedResults | null>(() => (sheet ? savedResultsOf(sheet) : null));
-  const live = calculateAdvance({ ...values, contractValue: summary.value, rates: meta.currentData?.rates });
-  const results =
-    savedResults &&
-    savedResults.key === JSON.stringify(toRequest(values)) &&
-    (summary.value === undefined || summary.value === savedResults.contractValue)
-      ? savedResults.results
-      : live;
-  const statementsTotal = summary.contract?.statementsTotal;
+  // ---- حساب قيمة السلفة: adding starts from the chosen contract's saved قيمة السلفة and موقف السلفة ----
+  const filledContractRef = useRef<string | null>(null);
+  const chosen = summary.contract;
+  useEffect(() => {
+    if (isEdit || contractValues || !chosen || filledContractRef.current === chosen.id) return;
+    filledContractRef.current = chosen.id;
+    form.setValue("requestedAmount", amountText(chosen.advanceValue), { shouldValidate: form.formState.isSubmitted });
+    form.setValue("advanceStatus", chosen.advanceStatus, { shouldValidate: form.formState.isSubmitted });
+  }, [chosen, contractValues, form, isEdit]);
 
   const [saving, setSaving] = useState(false);
   // The sheet being edited; set after a create (ref: read synchronously by onSubmit).
@@ -271,83 +217,11 @@ export default function AdvanceSheetFormDialog({
 
   const common = { control: form.control, disabled: saving };
 
-  const renderRow = (row: AdvanceCalcRow) => {
-    switch (row.kind) {
-      case "calc":
-        return <CalcValue key={row.field} label={row.label} value={results[row.field]} percent={row.percent} />;
-      case "percentInput":
-        return (
-          <DecimalField
-            key={row.field}
-            {...common}
-            name={row.field}
-            label={row.label}
-            decimals={2}
-            error={errors.executionPercent?.message}
-          />
-        );
-      case "quantity":
-        return (
-          <DecimalField
-            key={row.field}
-            {...common}
-            name={row.field}
-            label={row.label}
-            decimals={3}
-            error={errors[row.field]?.message}
-          />
-        );
-      case "money":
-        if (row.field !== "statementsSpent") {
-          return (
-            <DecimalField
-              key={row.field}
-              {...common}
-              name={row.field}
-              label={row.label}
-              decimals={2}
-              error={errors[row.field]?.message}
-            />
-          );
-        }
-        // المنصرف على العقد: "من المستخلصات" fills it with the contract's statements total (still editable).
-        return (
-          <div key={row.field} className="flex items-end gap-2">
-            <div className="min-w-0 flex-1">
-              <DecimalField
-                {...common}
-                name={row.field}
-                label={row.label}
-                decimals={2}
-                error={errors.statementsSpent?.message}
-              />
-            </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={saving || statementsTotal === undefined}
-              onClick={() =>
-                form.setValue("statementsSpent", formatAmount(statementsTotal ?? 0), {
-                  shouldDirty: true,
-                  shouldValidate: true,
-                })
-              }
-              title="تعبئة بإجمالي مستخلصات العقد"
-              className={cn("h-11 shrink-0", errors.statementsSpent && "mb-6")}
-            >
-              من المستخلصات
-            </Button>
-          </div>
-        );
-    }
-  };
-
   return (
     <Modal
       open
       onClose={onClose}
       title={isEdit ? "تعديل سلفة" : "إضافة سلفة"}
-      description="حساب قيمة السلفة"
       size="xl"
       preventClose={saving}
       fallbackFocusRef={fallbackFocusRef ?? listFallbackFocusRef}
@@ -412,22 +286,23 @@ export default function AdvanceSheetFormDialog({
         </FormSection>
 
         <FormSection title="حساب قيمة السلفة">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{ADVANCE_CALC_ROWS.map(renderRow)}</div>
-          {(results.exceedsAllowed || results.allowedNegative) && (
-            <div
-              role="status"
-              className="flex items-start gap-2 rounded-lg border border-accent/30 bg-accent-soft px-3 py-2.5 text-sm text-accent-text"
-            >
-              <AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
-              <div className="space-y-1">
-                {results.exceedsAllowed && (
-                  <p>قيمة الدفعة المطلوبة تتجاوز الحد الاقصى المسموح لطلب قيمة الدفعة تحت الحساب.</p>
-                )}
-                {results.allowedNegative && <p>الحد الاقصى المسموح بالسالب: اجمالي المنصرف أكبر من اقل حد مسموح به.</p>}
-              </div>
-            </div>
-          )}
-          {meta.isError && <p className="text-xs text-danger">تعذر تحميل نسب الحساب؛ بعض القيم لن تُحسب قبل الحفظ.</p>}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <DecimalField
+              {...common}
+              name="requestedAmount"
+              label="قيمة السلفة"
+              decimals={2}
+              error={errors.requestedAmount?.message}
+            />
+            <SelectField
+              {...common}
+              name="advanceStatus"
+              label="موقف السلفة"
+              list={advanceStatuses}
+              required
+              error={errors.advanceStatus?.message}
+            />
+          </div>
         </FormSection>
 
         <FormSection title="بيانات عامة">

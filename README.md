@@ -76,13 +76,15 @@ src/
     form/              shared form fields: dropdown from an options list, select, clearable date, decimal
     options/           options endpoints → dropdown lists (+ filter helpers)
     print/             in-app A4 print view + export → print flow (طباعة / PDF)
+    excel/             رفع ملف / تحميل التيمبليت (/data/company-materials, /contracts, /statements): the template, the checks and the
+                       errors (sheet, row, column) all come from the API; nothing is saved unless the whole file is valid
     companies/         الشركات screen (/data/companies/): name, السجل التجاري, الموبايل, attachments; own add/edit form
     projects/          المشاريع screen (/data/projects/): project fields and the العروض attachments; own form, which also holds الخامات (approved quantities, not shown in the table). A
                        project's saved الشركة / التفويض links are no longer shown but an edit sends them back unchanged
     company-materials/ خامات الشركات screen: dropdown filters, total quantity, print / PDF view
     material-deliveries/ خامات المشاريع screen (one row per delivery): filters, totals panel, print
     contracts/         العقود screen: موقف العقد counters, filters, totals, print, sections form, نوع المستند (عقد / أمر توريد, labels from `/api/contracts/meta`); قيمة العقد (enteredValue) is no longer shown but an edit sends it back unchanged, قيمة آخر موقف للعقد (contractValue) is calculated
-    advances/          السلف screen: حساب قيمة السلفة dialog (exact live calculation in calc.ts), also opened from a contract
+    advances/          السلف screen: حساب قيمة السلفة dialog (قيمة السلفة and موقف السلفة), also opened from a contract
     daily-summary/     التمام اليومي dashboard (the home page): the contracts list's counters per section (one request): each contract tile shows the count and the money value (قيمة آخر موقف للعقد / قيمة السلفة / قيمة المستخلص) and each contract section header shows إجمالي العدد and إجمالي القيمة; links to filtered lists. موقف الخامات (`/api/material-deliveries/status`): approved / dispensed / remaining per material, with فلتر الخامات (projects, materials, state) kept in the URL
     minutes/           المحاضر screen: project + date-range filters, long wrapping subject, print, attachments
     letters/           الجوابات screen: follow-up / commitment counters, toolbar + column filters, prints (الالتزام by project)
@@ -100,8 +102,9 @@ src/
   (`stageStatuses` in the metadata) and is cleared when a new stage doesn't offer it. Older contracts keep their old
   stage and موقف (counters and filters still show them) until they are edited, when a valid pair must be chosen. Options, Arabic labels and
   the status counter order come from `/api/contracts/meta`.
-- The form submits the selected موقف السلفة as `advanceStatus` and initially selects لا توجد سلفة. The advance
-  calculation sheet updates the amount and preserves the selected status.
+- The form submits the selected موقف السلفة as `advanceStatus` and initially selects لا توجد سلفة. The advance dialog
+  (`/advances`, or from the contract) edits the same قيمة السلفة and موقف السلفة: adding starts from the contract's own
+  values, and a save writes both to the contract.
 - Each list has one row of counters (`CounterFilterRow`): `/contracts` موقف العقد, `/advances` السلفة (لواء through
   استيفاء), `/statements` موقف المستخلص (كتيبة through استيفاء). The home page tiles link to the filtered lists: موقف السلفة
   to the contracts with that `advanceStatus`, موقف المستخلص to `/statements` (which has no project / company filter).

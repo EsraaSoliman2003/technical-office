@@ -47,7 +47,7 @@ export const advanceSheetApi = api
         keepUnusedDataFor: 0,
       }),
 
-      /** الاسعار values and the formula rates. */
+      /** الاسعار values. */
       advanceSheetMeta: build.query<AdvanceSheetMeta, void>({
         query: () => ({ url: `${RESOURCE}/meta` }),
         keepUnusedDataFor: 3600,

@@ -17,11 +17,13 @@ import ListPage, { ListSuspense } from "@/components/list/ListPage";
 import type { ListColumn } from "@/components/list/ListTable";
 import { useListState, type ListStateOptions } from "@/components/list/useListState";
 import { filterName, waitingForOptions } from "@/components/options/useOptionList";
+import ExcelImportActions from "@/components/excel/ExcelImportActions";
 import { activeFilters, type PrintColumn } from "@/components/print/PrintView";
 import { usePrintExport } from "@/components/print/usePrintExport";
 import { formatQuantity } from "@/lib/numbers";
 import {
   companyMaterialApi,
+  companyMaterialImportTags,
   useListCompanyMaterialsQuery,
   useRemoveCompanyMaterialMutation,
 } from "@/rtk/endpoints/companyMaterialApi";
@@ -250,7 +252,21 @@ function CompanyMaterialsPageContent() {
       onEdit={(item) => setDialog({ mode: "edit", item })}
       onDelete={(item) => removeRecord(item.id)}
       searchPlaceholder="بحث شامل"
-      headerActions={printer.button(print)}
+      headerActions={
+        <>
+          {printer.button(print)}
+          {canWrite && (
+            <ExcelImportActions
+              resource="company-materials"
+              title="خامات الشركات"
+              onChanged={(imported) => {
+                dispatch(companyMaterialApi.util.invalidateTags(companyMaterialImportTags));
+                if (imported) list.showNewest();
+              }}
+            />
+          )}
+        </>
+      }
       summary={<TotalQuantity value={query.currentData?.totalQuantity} materialName={materialName} />}
     >
       {dialog && (

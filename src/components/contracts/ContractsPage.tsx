@@ -17,11 +17,12 @@ import ListPage, { ListSuspense } from "@/components/list/ListPage";
 import type { ListColumn } from "@/components/list/ListTable";
 import { useListState, type ListStateOptions } from "@/components/list/useListState";
 import { waitingForOptions, type OptionList } from "@/components/options/useOptionList";
+import ExcelImportActions from "@/components/excel/ExcelImportActions";
 import { activeFilters, type PrintColumn } from "@/components/print/PrintView";
 import { usePrintExport } from "@/components/print/usePrintExport";
 import { Badge } from "@/components/ui";
 import { formatAmount, formatDateOnly } from "@/lib/numbers";
-import { contractApi, useListContractsQuery, useRemoveContractMutation } from "@/rtk/endpoints/contractApi";
+import { contractApi, contractListTag, useListContractsQuery, useRemoveContractMutation } from "@/rtk/endpoints/contractApi";
 import { useAppDispatch } from "@/rtk/hooks";
 import type { ContractAttachmentCategory, ContractItem, ContractSortBy } from "@/types/contract";
 import ContractAttachmentsDialog from "./ContractAttachmentsDialog";
@@ -376,7 +377,21 @@ function ContractsPageContent() {
       onEdit={(contract) => setDialog({ mode: "edit", contract })}
       onDelete={(contract) => removeContract(contract.id)}
       searchPlaceholder="بحث شامل"
-      headerActions={printer.button(print)}
+      headerActions={
+        <>
+          {printer.button(print)}
+          {canWrite && (
+            <ExcelImportActions
+              resource="contracts"
+              title="العقود"
+              onChanged={(imported) => {
+                dispatch(contractApi.util.invalidateTags([contractListTag]));
+                if (imported) list.showNewest();
+              }}
+            />
+          )}
+        </>
+      }
       topBar={
         statuses.loadError ? (
           <p className="text-sm text-danger">تعذر تحميل حالات العقود</p>
