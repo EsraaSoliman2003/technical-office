@@ -44,9 +44,7 @@ export type StatementItem = AuditFields &
     contractValue: number | null;
     /** قيمة المستخلص. */
     amount: number;
-    /** نسبة التنفيذ % (0–100). */
-    executionPercent: number | null;
-    /** النسبة المؤوية للصرف: calculated by the server (never sent). */
+    /** نسبة المستخلص من قيمة العقد (%): calculated by the server (never sent). */
     paymentPercent: number | null;
     /** دفعة (a meta `installments` value). */
     installment: string | null;

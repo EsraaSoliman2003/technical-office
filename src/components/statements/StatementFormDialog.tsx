@@ -47,9 +47,9 @@ import {
   type StatementFormValues,
   type StatementSchemaType,
 } from "@/validation/statementSchema";
-import { paymentPercentOf, STATEMENT_DATE_LABELS, STATEMENT_TEXT_LABELS } from "./labels";
+import { PAYMENT_PERCENT_LABEL, paymentPercentOf, STATEMENT_DATE_LABELS, STATEMENT_TEXT_LABELS } from "./labels";
 import { amountFromCents, materialCents, netPaymentCents } from "./materialPricing";
-import { StatementMaterialsField, type StatementMaterialChoice } from "./StatementMaterialsField";
+import { overEstimateMessage, StatementMaterialsField, type StatementMaterialChoice } from "./StatementMaterialsField";
 import { useStatementLists } from "./useStatementLists";
 
 type StatementFormDialogProps = {
@@ -67,7 +67,6 @@ type StatementFormDialogProps = {
 const FORM_FIELDS = [
   "contractId",
   "amount",
-  "executionPercent",
   "installment",
   "notes",
   ...STATEMENT_DATE_FIELDS,
@@ -89,7 +88,6 @@ function toRequest(values: StatementSchemaType): SaveStatementRequest {
   return {
     contractId: values.contractId,
     amount: parseDecimal(values.amount) ?? 0,
-    executionPercent: parseDecimal(values.executionPercent),
     installment: orNull(values.installment),
     notes: orNull(values.notes),
     materials: values.materials.map(({ materialId, quantity }) => ({ materialId, quantity: parseDecimal(quantity)! })),
@@ -108,7 +106,6 @@ function savedRequestOf(statement: StatementItem): SaveStatementRequest {
   return {
     contractId: statement.contractId,
     amount: statement.amount,
-    executionPercent: statement.executionPercent,
     installment: statement.installment,
     notes: statement.notes,
     materials: (statement.materials ?? []).map(({ materialId, quantity }) => ({ materialId, quantity })),
@@ -127,7 +124,6 @@ function defaultValuesOf(statement: StatementItem | undefined, contractId: strin
   return {
     contractId: statement?.contractId ?? contractId ?? "",
     amount: amountText(statement?.amount),
-    executionPercent: amountText(statement?.executionPercent),
     installment: statement?.installment ?? "",
     notes: statement?.notes ?? "",
     materials: (statement?.materials ?? []).map(({ materialId, quantity }) => ({
@@ -157,13 +153,13 @@ const savedMaterialsOf = (statement?: StatementItem): SavedMaterials => ({
 /** A price as the text materialCents reads. */
 const priceText = (value: number) => value.toFixed(2);
 
-/** The server's النسبة المؤوية للصرف, valid while the amount and contract are the saved ones. */
+/** The server's نسبة المستخلص من قيمة العقد, valid while the amount and contract are the saved ones. */
 type SavedPercent = { value: number | null; amount: number; contractId: string };
 
 /**
  * Add/edit a statement (المستخلص) in sections: بيانات العقد (from the chosen contract), حساب قيمة
- * المستخلص, مسار المستخلص, الخصومات والصرف and أخرى (with attachments). موقف المستخلص and النسبة
- * المؤوية للصرف are calculated by the server (a live preview of the percent until saved). Save
+ * المستخلص, مسار المستخلص, الخصومات والصرف and أخرى (with attachments). موقف المستخلص and نسبة
+ * المستخلص من قيمة العقد are calculated by the server (a live preview of the percent until saved). Save
  * (button, Enter outside the text area, or F2 while this is the top dialog): create/update, then
  * upload the new files; a failed upload can be retried without creating the statement twice. Esc
  * closes. Works on its own (/statements) and on top of the contract dialog. Mount it only while open.
@@ -188,7 +184,7 @@ export default function StatementFormDialog({
   const [statementId, setStatementId] = useState<string | null>(statement?.id ?? null);
   const statementIdRef = useRef<string | null>(statement?.id ?? null);
   const savedRequestRef = useRef<SaveStatementRequest | null>(statement ? savedRequestOf(statement) : null);
-  // موقف المستخلص and النسبة المؤوية للصرف: the saved values, then the server's after each save.
+  // موقف المستخلص and نسبة المستخلص من قيمة العقد: the saved values, then the server's after each save.
   const [status, setStatus] = useState<string | null>(statement?.status ?? null);
   const [savedMaterials, setSavedMaterials] = useState(() => savedMaterialsOf(statement));
   const [savedPercent, setSavedPercent] = useState<SavedPercent | null>(
@@ -219,14 +215,25 @@ export default function StatementFormDialog({
   const contractQuery = useGetContractQuery(contractId || skipToken);
   const materialChoices = useMemo<StatementMaterialChoice[]>(() => {
     const keep = savedMaterials.contractId === contractId ? savedMaterials.lines : [];
-    const fromContract = (contractQuery.currentData?.materials ?? []).map((material) => ({
-      materialId: material.materialId,
-      name: material.materialName,
-      unitPrice: keep.find((line) => line.materialId === material.materialId)?.unitPrice ?? material.unitPrice,
-    }));
+    const fromContract = (contractQuery.currentData?.materials ?? []).map((material) => {
+      const saved = keep.find((line) => line.materialId === material.materialId);
+      return {
+        materialId: material.materialId,
+        name: material.materialName,
+        unitPrice: saved?.unitPrice ?? material.unitPrice,
+        maxQuantity: material.estimatedQuantity,
+        savedQuantity: saved?.quantity ?? null,
+      };
+    });
     const keptOnly = keep
       .filter((line) => !fromContract.some((choice) => choice.materialId === line.materialId))
-      .map((line) => ({ materialId: line.materialId, name: line.materialName, unitPrice: line.unitPrice }));
+      .map((line) => ({
+        materialId: line.materialId,
+        name: line.materialName,
+        unitPrice: line.unitPrice,
+        maxQuantity: null,
+        savedQuantity: line.quantity,
+      }));
     return [...fromContract, ...keptOnly];
   }, [contractQuery.currentData, contractId, savedMaterials]);
   // Another contract: its materials differ, so the rows are cleared.
@@ -247,6 +254,13 @@ export default function StatementFormDialog({
     const choice = materialChoices.find((item) => item.materialId === row.materialId);
     return choice ? materialCents(row.quantity, priceText(choice.unitPrice)) : null;
   });
+  // الكمية can't exceed the contract's الكمية التقديرية (shown while typing; the save is refused too).
+  const limitErrors = (materialRows ?? []).map((row) =>
+    overEstimateMessage(
+      row.quantity,
+      materialChoices.find((item) => item.materialId === row.materialId)
+    )
+  );
   const legacyCents = savedMaterials.legacy.map((line) => materialCents("", "", line.value));
   const totalCents = [...lineCents, ...legacyCents].reduce<bigint>(
     (total, value) => total + (value ?? BigInt(0)),
@@ -299,6 +313,11 @@ export default function StatementFormDialog({
 
   const onSubmit = async (values: StatementSchemaType) => {
     if (savingRef.current) return;
+    const overLimit = limitErrors.findIndex(Boolean);
+    if (overLimit >= 0) {
+      form.setFocus(`materials.${overLimit}.quantity`);
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     setUploadError(null);
@@ -427,14 +446,7 @@ export default function StatementFormDialog({
               required
               error={errors.amount?.message}
             />
-            <DecimalField
-              {...common}
-              name="executionPercent"
-              label="نسبة التنفيذ %"
-              decimals={2}
-              error={errors.executionPercent?.message}
-            />
-            <ReadOnlyField label="النسبة المؤوية للصرف">
+            <ReadOnlyField label={PAYMENT_PERCENT_LABEL}>
               <span className="font-semibold text-foreground">
                 <PercentText value={percent} />
               </span>
@@ -483,6 +495,7 @@ export default function StatementFormDialog({
             form={form}
             choices={materialChoices}
             values={lineCents.map(amountFromCents)}
+            limitErrors={limitErrors}
             legacy={savedMaterials.legacy}
             total={materialsTotal}
             contractChosen={Boolean(contractId)}

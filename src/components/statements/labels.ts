@@ -17,12 +17,15 @@ export const STATEMENT_TEXT_LABELS: Record<StatementTextField, string> = {
   coding: "التكويد",
 };
 
-/** Statement statuses shown in the contract counters, in the order returned by metadata. */
+/** Statement statuses shown as counters (/statements and the home page), in the order returned by metadata. */
 const STATEMENT_COUNTER_STATUSES: readonly string[] = ["Battalion", "Brigade", "Management", "Authority", "Central", "Completion"];
 
 export function isStatementCounterStatus({ value }: { value: string }) {
   return STATEMENT_COUNTER_STATUSES.includes(value);
 }
+
+/** The calculated `paymentPercent`: قيمة المستخلص as a percentage of the contract value. */
+export const PAYMENT_PERCENT_LABEL = "نسبة المستخلص من قيمة العقد";
 
 /** Name of a statement in aria-labels and confirmations: "مستخلص العقد 123 بقيمة 1,000.00". */
 export function statementLabel(item: Pick<StatementItem, "contractNumber" | "amount">) {
@@ -30,7 +33,7 @@ export function statementLabel(item: Pick<StatementItem, "contractNumber" | "amo
 }
 
 /**
- * النسبة المؤوية للصرف preview: amount / contract value × 100 (null without both). Per statement for
+ * نسبة المستخلص من قيمة العقد preview: amount / contract value × 100 (null without both). Per statement for
  * now; the server's value (maybe cumulative, to confirm with the client) replaces it after save.
  */
 export function paymentPercentOf(amount: number | null, contractValue: number | null | undefined) {

@@ -81,7 +81,7 @@ src/
                        project's saved الشركة / التفويض links are no longer shown but an edit sends them back unchanged
     company-materials/ خامات الشركات screen: dropdown filters, total quantity, print / PDF view
     material-deliveries/ خامات المشاريع screen (one row per delivery): filters, totals panel, print
-    contracts/         العقود screen: status + السلفة + المستخلص counters, filters, totals, print, sections form, نوع المستند (عقد / أمر توريد, labels from `/api/contracts/meta`); قيمة العقد (enteredValue) is no longer shown but an edit sends it back unchanged, قيمة آخر موقف للعقد (contractValue) is calculated
+    contracts/         العقود screen: موقف العقد counters, filters, totals, print, sections form, نوع المستند (عقد / أمر توريد, labels from `/api/contracts/meta`); قيمة العقد (enteredValue) is no longer shown but an edit sends it back unchanged, قيمة آخر موقف للعقد (contractValue) is calculated
     advances/          السلف screen: حساب قيمة السلفة dialog (exact live calculation in calc.ts), also opened from a contract
     daily-summary/     التمام اليومي dashboard (the home page): the contracts list's counters per section (one request): each contract tile shows the count and the money value (قيمة آخر موقف للعقد / قيمة السلفة / قيمة المستخلص) and each contract section header shows إجمالي العدد and إجمالي القيمة; links to filtered lists. موقف الخامات (`/api/material-deliveries/status`): approved / dispensed / remaining per material, with فلتر الخامات (projects, materials, state) kept in the URL
     minutes/           المحاضر screen: project + date-range filters, long wrapping subject, print, attachments
@@ -102,9 +102,11 @@ src/
   the status counter order come from `/api/contracts/meta`.
 - The form submits the selected موقف السلفة as `advanceStatus` and initially selects لا توجد سلفة. The advance
   calculation sheet updates the amount and preserves the selected status.
-- The contracts list shows الكل and the contract statuses, the advance stages through استيفاء, and the statement
-  stages from كتيبة through استيفاء. The daily summary links to the same filtered contract lists.
-- تاريخ التسليم (`boqSubmissionDate`) appears in the contract form, table, date filter and print view. Contract
+- Each list has one row of counters (`CounterFilterRow`): `/contracts` موقف العقد, `/advances` السلفة (لواء through
+  استيفاء), `/statements` موقف المستخلص (كتيبة through استيفاء). The home page tiles link to the filtered lists: موقف السلفة
+  to the contracts with that `advanceStatus`, موقف المستخلص to `/statements` (which has no project / company filter).
+- تاريخ التسليم (`boqSubmissionDate`) appears in the contract form, table, date filter and print view; تاريخ
+  تسليم الهيئة and تاريخ الرجوع من الهيئة in the form, table and print view. Contract
   attachments use مراجعة استشاري, الحصر المعتمد and إخطار العقد.
 - تاريخ الرجوع (استيفاء) (`completionReturnDate`) is available in the statement form and the contract's statement
   dialog, the statements table, its date filter and sort, and prints. استيفاء comes from `/api/statements/meta`.
@@ -114,7 +116,8 @@ src/
   سعر الوحدة. They replace فئة الحديد / فئة الاسمنت (the API moved the old rates into this list). The rows load with the
   contract's details, and saving waits until they have loaded so the list is never wiped.
 - The statement form's الخامات rows (up to 20) pick from the chosen contract's خامات العقد, shown as «الخامة — السعر»;
-  only الكمية is typed. سعر الوحدة is the contract's and read-only. A line the statement already has keeps its saved
+  only الكمية is typed, at most the material's الكمية التقديرية in the contract (none = no limit; a line's saved quantity
+  stays valid). سعر الوحدة is the contract's and read-only. A line the statement already has keeps its saved
   price (as the API does), and choosing another contract clears the rows. Before a contract is chosen the list says
   «اختر العقد أولاً». The form recalculates each line value and the total immediately. صافي الصرف is the statement
   amount minus the materials total, with the API computing the saved values.

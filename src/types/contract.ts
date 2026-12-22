@@ -100,8 +100,6 @@ export type ContractFilters = {
   stage?: string;
   /** موقف السلفة. */
   advanceStatus?: string;
-  /** Contracts with a statement in this موقف المستخلص. */
-  statementStatus?: string;
 };
 
 /**
