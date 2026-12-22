@@ -6,6 +6,8 @@ import type {
   MaterialDeliveryPage,
   MaterialDeliveryTotals,
   MaterialDeliveryTotalsParams,
+  MaterialStatusItem,
+  MaterialStatusParams,
   SaveMaterialDeliveryRequest,
 } from "@/types/materialDelivery";
 import { api } from "../api";
@@ -51,6 +53,12 @@ export const materialDeliveryApi = api
         keepUnusedDataFor: 30,
       }),
 
+      /** موقف الخامات: approved and dispensed per material (projects and materials: several, empty = all). */
+      materialsStatus: build.query<MaterialStatusItem[], MaterialStatusParams>({
+        query: (params) => ({ url: `${RESOURCE}/status`, params: cleanParams(params) }),
+        providesTags: [listTag, projectListTag, lookupChangedTag("materials")],
+      }),
+
       getMaterialDelivery: build.query<MaterialDeliveryDto, string>({
         query: (id) => ({ url: `${RESOURCE}/${id}` }),
         providesTags: (_result, _error, id) => [itemTag(id), ...nameTags],
@@ -82,6 +90,7 @@ export const materialDeliveryApi = api
 export const {
   useListMaterialDeliveriesQuery,
   useMaterialDeliveryTotalsQuery,
+  useMaterialsStatusQuery,
   useGetMaterialDeliveryQuery,
   useCreateMaterialDeliveryMutation,
   useUpdateMaterialDeliveryMutation,

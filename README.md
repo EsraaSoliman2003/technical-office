@@ -67,7 +67,7 @@ The backend must allow the site's origin in its CORS settings.
 
 ```
 src/
-  app/                 routes: (auth)/login and /register, (all)/ (protected pages: home = الرئيسية, /data and its lookup/report pages, /contracts, /advances, /statements, /minutes, /letters, /delegations, /registration-requests)
+  app/                 routes: (auth)/login and /register, (all)/ (protected pages: home = الرئيسية, the lookup/report pages under /data/… (there is no /data page itself), /contracts, /advances, /statements, /minutes, /letters, /delegations, /registration-requests)
   components/          shell (navbar + collapsible sidebar: navigation.ts lists the sections), guards, hub cards, ui/ (Button, Input, Modal, ...)
     list/              reusable list screen: URL list state + filters (multi-value, ranges), page shell, table, toolbar
                        filters, column-header filters sent to the server (columnFilters.tsx), cells
@@ -83,7 +83,7 @@ src/
     material-deliveries/ خامات المشاريع screen (one row per delivery): filters, totals panel, print
     contracts/         العقود screen: status + السلفة + المستخلص counters, filters, totals, print, sections form, الأوراق المستلمة; قيمة العقد (enteredValue) is entered by hand, قيمة آخر موقف للعقد (contractValue) is calculated
     advances/          السلف screen: حساب قيمة السلفة dialog (exact live calculation in calc.ts), also opened from a contract
-    daily-summary/     التمام اليومي dashboard (the home page): the contracts list's counters per section (one request): each contract tile shows the count and the money value (قيمة العقد / قيمة السلفة / قيمة المستخلص) and each contract section header shows إجمالي العدد and إجمالي القيمة; links to filtered lists
+    daily-summary/     التمام اليومي dashboard (the home page): the contracts list's counters per section (one request): each contract tile shows the count and the money value (قيمة العقد / قيمة السلفة / قيمة المستخلص) and each contract section header shows إجمالي العدد and إجمالي القيمة; links to filtered lists. موقف الخامات (`/api/material-deliveries/status`): approved / dispensed / remaining per material, with فلتر الخامات (projects, materials, state) kept in the URL
     minutes/           المحاضر screen: project + date-range filters, long wrapping subject, print, attachments
     letters/           الجوابات screen: follow-up / commitment counters, toolbar + column filters, prints (الالتزام by project)
     delegations/       تفاويض screen: contracts per project in the form, نوع الخامة from the materials table (/data/materials), column filters, total quantity, print (no كود المشروع)
@@ -178,10 +178,4 @@ The backend must expose the same endpoints at `/api/{resource}`.
    }
    ```
 
-3. Point its card in `sections` in `src/app/(all)/data/page.tsx` at the lookup (the title and link
-   then come from `LOOKUPS`; a mistyped resource fails the type check):
-
-   ```ts
-   { title: "انواع المشاريع", icon: Tags },        // before: "قريبًا" placeholder
-   { lookup: "project-types", icon: Tags },        // after: active link
-   ```
+3. Add its link to the sidebar in `src/components/navigation.ts`.

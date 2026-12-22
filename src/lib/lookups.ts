@@ -3,11 +3,10 @@
  *
  * Each entry is served at `/data/{resource}` and talks to `/api/{resource}`. This list drives:
  * - the `LookupResource` type,
- * - the `/data` hub cards that reference it by `resource` (`{ lookup: "agencies", ... }`),
  * - the breadcrumb label for the route.
  *
- * To add a lookup: add an entry here, add `src/app/(all)/data/{resource}/page.tsx`, and point its
- * `/data` hub card at it (`{ lookup: "{resource}", icon }` in `src/app/(all)/data/page.tsx`).
+ * To add a lookup: add an entry here, add `src/app/(all)/data/{resource}/page.tsx`, and add its
+ * sidebar link in `src/components/navigation.ts`.
  */
 export const LOOKUPS = [
   { resource: "agencies", title: "الجهات", fieldLabel: "الجهة" },
@@ -25,8 +24,4 @@ export type LookupResource = LookupConfig["resource"];
 
 export function getLookup(resource: LookupResource): LookupConfig {
   return LOOKUPS.find((lookup) => lookup.resource === resource)!;
-}
-
-export function lookupHref(resource: LookupResource) {
-  return `/data/${resource}/`;
 }

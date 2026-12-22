@@ -13,6 +13,7 @@ import {
   Mail,
   Network,
   PackageCheck,
+  PackageOpen,
   ReceiptText,
   Truck,
   UserPlus,
@@ -33,6 +34,7 @@ export type NavItem = NavLinkItem | NavGroupItem;
 const MATERIAL_ITEMS: NavLinkItem[] = [
   { title: "الخامات", icon: Boxes, href: "/data/materials/" },
   { title: "خامات الشركات", icon: PackageCheck, href: "/data/company-materials/" },
+  { title: "خامات المشاريع", icon: PackageOpen, href: "/data/project-materials/" },
   { title: "المصانع", icon: Factory, href: "/data/factories/" },
   { title: "محطات الأسمنت", icon: Warehouse, href: "/data/cement-stations/" },
   { title: "الخلاطات", icon: FlaskConical, href: "/data/mixers/" },

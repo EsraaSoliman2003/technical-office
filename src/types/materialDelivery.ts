@@ -76,6 +76,21 @@ export type MaterialDeliveryTotals = { approved: number | null; dispensed: numbe
 
 export type MaterialDeliveryTotalsParams = { projectId: string; materialId: string; excludeId?: string };
 
+/** `/status` (موقف الخامات): one material over the filtered projects. */
+export type MaterialStatusItem = {
+  materialId: string;
+  materialName: string;
+  /** null = no project lists the material. */
+  approved: number | null;
+  dispensed: number;
+  deliveryCount: number;
+  projectCount: number;
+  /** Projects that received more than their own approved quantity. */
+  overrunProjects: number;
+};
+
+export type MaterialStatusParams = { projectId?: string[]; materialId?: string[] };
+
 export type SaveMaterialDeliveryRequest = Omit<
   MaterialDeliveryItem,
   | keyof AuditFields

@@ -12,13 +12,15 @@ import PrintView, { activeFilters, type PrintColumn, type PrintJob } from "@/com
 import { isStatementCounterStatus } from "@/components/statements/labels";
 import { Button, EmptyState } from "@/components/ui";
 import { useCompanyOptionsQuery } from "@/rtk/endpoints/companyApi";
-import { formatAmount } from "@/lib/numbers";
+import { formatAmount, formatQuantity } from "@/lib/numbers";
 import { useContractMetaQuery, useListContractsQuery } from "@/rtk/endpoints/contractApi";
 import { useListLettersQuery } from "@/rtk/endpoints/letterApi";
-import { useProjectOptionsQuery } from "@/rtk/endpoints/projectApi";
+import { useMaterialOptionsQuery, useProjectOptionsQuery } from "@/rtk/endpoints/projectApi";
 import { useStatementMetaQuery } from "@/rtk/endpoints/statementApi";
 import type { CounterEntry } from "@/types/contract";
 import { getFailureMessage, isApiFailure } from "@/utils/apiFailure";
+import MaterialsStatusSection from "./MaterialsStatusSection";
+import { MATERIAL_STATES, MATERIAL_STATE_VALUES, quantityOrDash, useMaterialsStatus } from "./materialsStatus";
 import { SkeletonTiles, SummaryTile, type SummaryTileData } from "./SummaryTile";
 
 /** The list options are the allowed values for the `?projectId=` and `?companyId=` filters. */
@@ -27,6 +29,7 @@ const LIST_BASE: Omit<ListStateOptions<"createdAt">, "filterValues"> = {
   sortColumns: ["createdAt"],
   defaultSortBy: "createdAt",
   defaultSortDir: "desc",
+  multiValueFilters: ["materialProjectId", "materialId"],
 };
 
 /** `withValue`: the contract sections, whose tiles also show the money value and whose header shows the totals. */
@@ -119,6 +122,7 @@ function SummarySection({
 function DailySummaryContent() {
   const projects = useOptionList(useProjectOptionsQuery());
   const companies = useOptionList(useCompanyOptionsQuery());
+  const materials = useOptionList(useMaterialOptionsQuery());
   const contractMeta = useContractMetaQuery();
   const statementMeta = useStatementMetaQuery();
   const statuses = useLabeledList(contractMeta.currentData?.statuses, contractMeta.isLoading, contractMeta.isError);
@@ -135,8 +139,17 @@ function DailySummaryContent() {
 
   // The filters are synced like the other pages (unknown ids are dropped once the options load).
   const listOptions = useMemo<ListStateOptions<"createdAt">>(
-    () => ({ ...LIST_BASE, filterValues: { projectId: projects.ids, companyId: companies.ids } }),
-    [projects.ids, companies.ids]
+    () => ({
+      ...LIST_BASE,
+      filterValues: {
+        projectId: projects.ids,
+        companyId: companies.ids,
+        materialProjectId: projects.ids,
+        materialId: materials.ids,
+        materialState: MATERIAL_STATE_VALUES,
+      },
+    }),
+    [projects.ids, companies.ids, materials.ids]
   );
   const list = useListState(listOptions);
   const projectId = list.filters.projectId;
@@ -158,10 +171,14 @@ function DailySummaryContent() {
   );
   const { refetch: refetchLetters } = lettersQuery;
   const letterCounts = lettersQuery.currentData?.counts;
-  const fetching = query.isFetching || lettersQuery.isFetching;
+  // موقف الخامات: its own request and filters (a failure shows inside the section only).
+  const materialsStatus = useMaterialsStatus(list, projectId, waiting, projects, materials);
+  const { refetch: refetchMaterials, isUninitialized: materialsWaiting } = materialsStatus.query;
+  const fetching = query.isFetching || lettersQuery.isFetching || materialsStatus.query.isFetching;
   const refreshAll = () => {
     void refetch();
     void refetchLetters();
+    if (!materialsWaiting) void refetchMaterials();
   };
 
   // Refetch when coming back to the window (the counters change during the day).
@@ -170,10 +187,11 @@ function DailySummaryContent() {
     const onFocus = () => {
       void refetch();
       void refetchLetters();
+      if (!materialsWaiting) void refetchMaterials();
     };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-  }, [waiting, refetch, refetchLetters]);
+  }, [waiting, refetch, refetchLetters, materialsWaiting, refetchMaterials]);
 
   // ---- Sections ----
   const statusCount = countersOf(page?.statusCounts.statuses);
@@ -306,9 +324,9 @@ function DailySummaryContent() {
     },
   ];
 
-  // ---- طباعة / PDF: the four sections as tables ----
+  // ---- طباعة / PDF: the sections as tables ----
   const [printJob, setPrintJob] = useState<PrintJob<PrintRow> | null>(null);
-  const printable = Boolean(page) && Boolean(letterCounts) && sections.every((section) => section.tiles);
+  const printable = Boolean(page) && Boolean(letterCounts) && Boolean(materialsStatus.rows) && sections.every((section) => section.tiles);
   const print = () => {
     const groups = sections.map((section) => {
       const total = section.withValue ? totalOf(section) : undefined;
@@ -324,11 +342,27 @@ function DailySummaryContent() {
         })),
       };
     });
+    // The materials' quantities have no shared unit, so they are written per material (العدد = its deliveries).
+    const { rows: materialRows = [], ownProjectIds, materialIds, state } = materialsStatus;
+    const namesOf = (ids: string[], options: typeof projects) =>
+      ids.map((id) => options.nameOf(id) ?? id).join("، ") || undefined;
+    groups.push({
+      title: "موقف الخامات (العدد: عدد التوريدات)",
+      rows: materialRows.map((row) => ({
+        id: `materials-${row.materialId}`,
+        label: `${row.materialName} — التصديق: ${quantityOrDash(row.approved)} · المنصرف: ${formatQuantity(row.dispensed)} · المتبقي: ${quantityOrDash(row.remaining)}`,
+        count: String(row.deliveryCount),
+        value: "—",
+      })),
+    });
     setPrintJob({
       title: "الرئيسية",
       filters: activeFilters([
         ["المشروع", projectId ? (projects.nameOf(projectId) ?? projectId) : undefined],
         ["الشركة", companyId ? (companies.nameOf(companyId) ?? companyId) : undefined],
+        ["مشاريع الخامات", projectId ? undefined : namesOf(ownProjectIds, projects)],
+        ["الخامات", namesOf(materialIds, materials)],
+        ["موقف الخامات", MATERIAL_STATES.find((item) => item.value === state)?.label],
       ]),
       columns: PRINT_COLUMNS,
       rows: [],
@@ -423,6 +457,19 @@ function DailySummaryContent() {
               )}
             </SummarySection>
           ))}
+          <MaterialsStatusSection
+            status={materialsStatus}
+            projects={projects}
+            materials={materials}
+            pageProjectId={projectId}
+            onFilter={(values) =>
+              list.setFilters({
+                materialProjectId: values.projectIds,
+                materialId: values.materialIds,
+                materialState: values.state,
+              })
+            }
+          />
         </div>
       )}
 
@@ -431,7 +478,7 @@ function DailySummaryContent() {
   );
 }
 
-/** التمام اليومي (the home page, /): the contracts' and letters' counters per section, for all projects or one. */
+/** التمام اليومي (the home page, /): the contracts' and letters' counters per section and موقف الخامات, for all projects or one. */
 export default function DailySummaryPage() {
   return (
     <ListSuspense>
