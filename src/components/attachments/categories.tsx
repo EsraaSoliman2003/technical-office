@@ -107,7 +107,8 @@ export function CategoryAttachmentButtons<C extends string>({
   onOpen: (category: C) => void;
 }) {
   return (
-    <div className="flex items-center gap-1.5">
+    // Compact tables: two per row, so the column takes half the width.
+    <div className="flex items-center gap-1.5 table-compact:grid table-compact:w-max table-compact:grid-cols-[auto_auto] table-compact:gap-1">
       {categories.map((category) => {
         const count = counts[category] ?? 0;
         const label = labels[category];

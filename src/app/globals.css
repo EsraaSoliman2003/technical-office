@@ -75,6 +75,9 @@
   color-scheme: dark;
 }
 
+/* `table-compact:` — a table whose own card (`@container/table`) is narrower than on large screens. */
+@custom-variant table-compact (@container table (width < 75rem));
+
 @theme inline {
   --font-sans: var(--font-cairo), system-ui, sans-serif;
 

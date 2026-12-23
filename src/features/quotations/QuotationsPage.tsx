@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { PAGE_CONTAINER } from "@/components/PageContainer";
 import QuotationDetailsDialog from "./components/QuotationDetailsDialog";
 import QuotationFormDialog from "./components/QuotationFormDialog";
 import QuotationTable from "./components/QuotationTable";
@@ -12,7 +13,7 @@ export default function QuotationsPage() {
   return (
     <main
       dir="rtl"
-      className={`data-page${quotations.filteredQuotations.length ? " data-page--has-rows" : ""}`}
+      className={`${PAGE_CONTAINER} py-5 2xl:py-8 data-page${quotations.filteredQuotations.length ? " data-page--has-rows" : ""}`}
     >
       <header className="data-page__heading">
         <div>

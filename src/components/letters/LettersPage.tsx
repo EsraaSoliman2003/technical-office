@@ -67,7 +67,7 @@ function SubjectCell({ value }: { value: string }) {
       dir="auto"
       tabIndex={0}
       title={value}
-      className="line-clamp-3 max-w-xl min-w-80 rounded text-start whitespace-pre-line focus:line-clamp-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      className="line-clamp-3 max-w-xl min-w-80 table-compact:min-w-60 rounded text-start whitespace-pre-line focus:line-clamp-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
     >
       {value}
     </p>

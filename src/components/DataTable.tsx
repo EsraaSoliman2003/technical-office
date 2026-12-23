@@ -94,7 +94,7 @@ export default function DataTable<T extends object & { id: string | number }>({
 
   return (
     <>
-      <div className={`data-page__table-scroll ${className}`.trim()}>
+      <div className={`data-page__table-scroll w-full overflow-x-auto ${className}`.trim()}>
         <table className="data-page__table">
           <colgroup>
             {columns.map((column) => (

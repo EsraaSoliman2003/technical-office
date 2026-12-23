@@ -119,8 +119,8 @@ function StatementsPageContent() {
   {
     key: "contractName",
     header: "بيان العقد",
-    headerClassName: "min-w-[22rem]",
-    className: "min-w-[22rem] text-foreground",
+    headerClassName: "min-w-[22rem] table-compact:min-w-52",
+    className: "min-w-[22rem] table-compact:min-w-52 text-foreground",
     cell: (item) => <NotesCell value={item.contractName} wide />,
   },
   {

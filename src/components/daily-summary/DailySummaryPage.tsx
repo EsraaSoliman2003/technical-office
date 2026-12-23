@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { skipToken } from "@reduxjs/toolkit/query";
-import { AlertTriangle, Printer, RefreshCw } from "lucide-react";
-import { ADVANCE_COUNTER_STATUSES, counterStatusOptions } from "@/components/contracts/labels";
+import { AlertTriangle, Printer, RefreshCw, SlidersHorizontal, X } from "lucide-react";
+import PageContainer from "@/components/PageContainer";
+import { ADVANCE_COUNTER_STATUSES } from "@/components/contracts/labels";
 import { ListSuspense } from "@/components/list/ListPage";
 import { OptionFilter } from "@/components/list/OptionFilter";
 import { useListState, type ListStateOptions } from "@/components/list/useListState";
@@ -18,8 +19,11 @@ import { useMaterialOptionsQuery, useProjectOptionsQuery } from "@/rtk/endpoints
 import { useStatementMetaQuery } from "@/rtk/endpoints/statementApi";
 import type { CounterEntry } from "@/types/contract";
 import { getFailureMessage, isApiFailure } from "@/utils/apiFailure";
+import ContractStagesSection, { type StageGroup } from "./ContractStagesSection";
+import MaterialsFilterDialog, { type MaterialsFilterValues } from "./MaterialsFilterDialog";
 import MaterialsStatusSection from "./MaterialsStatusSection";
 import { MATERIAL_STATES, MATERIAL_STATE_VALUES, quantityOrDash, useMaterialsStatus } from "./materialsStatus";
+import { SummarySection, TotalPills, type SectionTotal } from "./SummarySection";
 import { SkeletonTiles, SummaryTile, type SummaryTileData } from "./SummaryTile";
 
 /** The list options are the allowed values for the `?projectId=` and `?companyId=` filters. */
@@ -33,7 +37,6 @@ const LIST_BASE: Omit<ListStateOptions<"createdAt">, "filterValues"> = {
 
 /** `withValue`: the contract sections, whose tiles also show the money value and whose header shows the totals. */
 type Section = { title: string; tiles: SummaryTileData[] | undefined; skeletons: number; withValue?: boolean };
-type SectionTotal = { count: number; value: number };
 type PrintRow = { id: string; label: string; count: string; value: string };
 
 const PRINT_COLUMNS: PrintColumn<PrintRow>[] = [
@@ -77,53 +80,13 @@ const timeOf = (timestamp: number) => {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
-function SummarySection({
-  title,
-  withValue,
-  total,
-  children,
-}: {
-  title: string;
-  withValue?: boolean;
-  total: SectionTotal | undefined;
-  children: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="rounded-2xl border border-border bg-surface p-4 shadow-sm md:p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 id={id} className="flex items-center gap-2 text-base font-bold text-foreground">
-          <span className="h-2 w-2 rotate-45 bg-accent" aria-hidden="true" />
-          {title}
-        </h2>
-        {withValue && (
-          <div className="flex flex-wrap items-center gap-2 text-sm" aria-live="polite">
-            <span className="rounded-lg bg-surface-muted px-3 py-1 text-muted-foreground">
-              إجمالي العدد:{" "}
-              <span dir="ltr" className="font-bold text-foreground tabular-nums">
-                {total ? total.count : "…"}
-              </span>
-            </span>
-            <span className="rounded-lg bg-surface-muted px-3 py-1 text-muted-foreground">
-              إجمالي القيمة:{" "}
-              <span dir="ltr" className="font-bold text-foreground tabular-nums">
-                {total ? formatAmount(total.value) : "…"}
-              </span>
-            </span>
-          </div>
-        )}
-      </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-8">{children}</div>
-    </section>
-  );
-}
-
 function DailySummaryContent() {
   const projects = useOptionList(useProjectOptionsQuery());
   const companies = useOptionList(useCompanyOptionsQuery());
   const materials = useOptionList(useMaterialOptionsQuery());
   const contractMeta = useContractMetaQuery();
   const statementMeta = useStatementMetaQuery();
+  const stages = useLabeledList(contractMeta.currentData?.stages, contractMeta.isLoading, contractMeta.isError);
   const statuses = useLabeledList(contractMeta.currentData?.statuses, contractMeta.isLoading, contractMeta.isError);
   const advanceStatuses = useLabeledList(
     contractMeta.currentData?.advanceStatuses,
@@ -193,7 +156,6 @@ function DailySummaryContent() {
   }, [waiting, refetch, refetchLetters, materialsWaiting, refetchMaterials]);
 
   // ---- Sections ----
-  const statusCount = countersOf(page?.statusCounts.statuses);
   const advanceCount = countersOf(page?.advanceCounts.statuses);
   const statementCount = countersOf(page?.statementCounts.statuses);
   const contractFilters = { projectId, companyId };
@@ -213,37 +175,31 @@ function DailySummaryContent() {
   );
   const visibleAdvanceTotal = sumOf(advanceCount, visibleAdvanceStatuses);
   const visibleStatementTotal = sumOf(statementCount, statementStatuses.options);
-  const contractStatusTiles = counterStatusOptions(
-    statuses.options,
-    contractMeta.currentData?.stageStatuses,
-    statusCount && ((status) => statusCount(status).count)
-  ).map((option) => ({
-    key: option.value,
-    label: option.label,
-    count: statusCount?.(option.value).count,
-    value: statusCount?.(option.value).value,
-    withValue: true,
-    href: href("/contracts/", { status: option.value, ...contractFilters }),
-  }));
+  // موقف العقد: per stage, then per status inside it (the server lists what the contract form offers).
+  const statusCounts = page?.statusCounts;
+  const contractTotal = statusCounts && { count: statusCounts.all, value: statusCounts.allValue };
+  const contractStages: StageGroup[] | undefined =
+    stages.ids && statuses.ids
+      ? statusCounts?.stages.map((group) => {
+          const stage = group.stage ?? undefined;
+          return {
+            key: stage ?? "none",
+            label: stage ? (stages.nameOf(stage) ?? stage) : "بدون مرحلة",
+            total: { count: group.count, value: group.value },
+            href: stage && href("/contracts/", { stage, ...contractFilters }),
+            tiles: group.statuses.map((entry) => ({
+              key: entry.status,
+              label: statuses.nameOf(entry.status) ?? entry.status,
+              count: entry.count,
+              value: entry.value,
+              withValue: true,
+              href: href("/contracts/", { stage, status: entry.status, ...contractFilters }),
+            })),
+          };
+        })
+      : undefined;
 
   const sections: Section[] = [
-    {
-      title: "موقف العقد",
-      skeletons: 8,
-      withValue: true,
-      tiles: statuses.ids && [
-        {
-          key: "all",
-          label: "الكل",
-          count: page?.statusCounts.all,
-          value: page?.statusCounts.allValue,
-          withValue: true,
-          href: href("/contracts/", contractFilters),
-          neutral: true,
-        },
-        ...contractStatusTiles,
-      ],
-    },
     {
       title: "موقف السلفة",
       skeletons: 5,
@@ -319,30 +275,86 @@ function DailySummaryContent() {
     },
   ];
 
+  // ---- موقف الخامات: its filter (opened from the top of the page) and a tile per state ----
+  const [materialsFilterOpen, setMaterialsFilterOpen] = useState(false);
+  const { ownProjectIds, materialIds, state: materialState, activeCount: materialFilters } = materialsStatus;
+  const filterMaterials = (values: MaterialsFilterValues) =>
+    list.setFilters({
+      materialProjectId: values.projectIds,
+      materialId: values.materialIds,
+      materialState: values.state,
+    });
+  const materialsHref = (state?: string) => {
+    const params = new URLSearchParams(
+      [
+        ["projectId", projectId],
+        ["companyId", companyId],
+        ...ownProjectIds.map((id) => ["materialProjectId", id]),
+        ...materialIds.map((id) => ["materialId", id]),
+        ["materialState", state],
+      ].filter((entry): entry is [string, string] => Boolean(entry[1]))
+    ).toString();
+    return params ? `/?${params}` : "/";
+  };
+  const materialTiles: SummaryTileData[] = [
+    {
+      key: "all",
+      label: "الكل",
+      count: materialsStatus.countOf(),
+      href: materialsHref(),
+      neutral: true,
+      active: !materialState,
+    },
+    ...MATERIAL_STATES.map(({ value, label }) => ({
+      key: value,
+      label,
+      count: materialsStatus.countOf(value),
+      href: materialsHref(value),
+      good: value === "within",
+      active: materialState === value,
+    })),
+  ];
+
   // ---- طباعة / PDF: the sections as tables ----
   const [printJob, setPrintJob] = useState<PrintJob<PrintRow> | null>(null);
-  const printable = Boolean(page) && Boolean(letterCounts) && Boolean(materialsStatus.rows) && sections.every((section) => section.tiles);
+  const printable = Boolean(page) && Boolean(letterCounts) && Boolean(materialsStatus.rows) && Boolean(contractStages) && sections.every((section) => section.tiles);
   const print = () => {
-    const groups = sections.map((section) => {
-      const total = section.withValue ? totalOf(section) : undefined;
-      return {
-        title: total
-          ? `${section.title} — إجمالي العدد: ${total.count} · إجمالي القيمة: ${formatAmount(total.value)}`
-          : section.title,
+    const titleOf = (title: string, total: SectionTotal | undefined) =>
+      total ? `${title} — إجمالي العدد: ${total.count} · إجمالي القيمة: ${formatAmount(total.value)}` : title;
+    // موقف العقد: a table of the stages, then one per stage with its statuses.
+    const stageRows = (contractStages ?? []).map((stage) => ({
+      id: `stage-${stage.key}`,
+      label: stage.label,
+      count: String(stage.total.count),
+      value: formatAmount(stage.total.value),
+    }));
+    const contractSections = (contractStages ?? []).map((stage) => ({
+      title: `موقف العقد: ${stage.label}`,
+      tiles: stage.tiles,
+      total: stage.total,
+    }));
+    const otherSections = sections.map((section) => ({
+      ...section,
+      total: section.withValue ? totalOf(section) : undefined,
+    }));
+    const groups = [
+      { title: titleOf("موقف العقد", contractTotal), rows: stageRows },
+      ...[...contractSections, ...otherSections].map((section) => ({
+        title: titleOf(section.title, section.total),
         rows: (section.tiles ?? []).map((tile) => ({
           id: `${section.title}-${tile.key}`,
           label: tile.label,
           count: String(tile.count ?? "—"),
           value: tile.withValue && tile.value !== undefined ? formatAmount(tile.value) : "—",
         })),
-      };
-    });
+      })),
+    ];
     // The materials' quantities have no shared unit, so they are written per material (العدد = its deliveries).
-    const { rows: materialRows = [], ownProjectIds, materialIds, state } = materialsStatus;
+    const materialRows = materialsStatus.rows ?? [];
     const namesOf = (ids: string[], options: typeof projects) =>
       ids.map((id) => options.nameOf(id) ?? id).join("، ") || undefined;
     groups.push({
-      title: "موقف الخامات (العدد: عدد التوريدات)",
+      title: `موقف الخامات — ${materialTiles.map((tile) => `${tile.label}: ${tile.count ?? "—"}`).join(" · ")} (العدد: عدد التوريدات)`,
       rows: materialRows.map((row) => ({
         id: `materials-${row.materialId}`,
         label: `${row.materialName} — التصديق: ${quantityOrDash(row.approved)} · المنصرف: ${formatQuantity(row.dispensed)} · المتبقي: ${quantityOrDash(row.remaining)}`,
@@ -357,7 +369,7 @@ function DailySummaryContent() {
         ["الشركة", companyId ? (companies.nameOf(companyId) ?? companyId) : undefined],
         ["مشاريع الخامات", projectId ? undefined : namesOf(ownProjectIds, projects)],
         ["الخامات", namesOf(materialIds, materials)],
-        ["موقف الخامات", MATERIAL_STATES.find((item) => item.value === state)?.label],
+        ["موقف الخامات", MATERIAL_STATES.find((item) => item.value === materialState)?.label],
       ]),
       columns: PRINT_COLUMNS,
       rows: [],
@@ -378,7 +390,7 @@ function DailySummaryContent() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 md:px-6 md:py-8">
+    <PageContainer>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 className="flex items-center gap-3 text-2xl font-bold text-foreground">
           <span className="h-7 w-1.5 rounded-full bg-primary" aria-hidden="true" />
@@ -399,7 +411,29 @@ function DailySummaryContent() {
             value={companyId}
             onChange={(value) => list.setFilter("companyId", value)}
           />
-          <Button variant="secondary" onClick={print} disabled={!printable}>
+          <Button
+            variant="secondary"
+            aria-haspopup="dialog"
+            onClick={() => setMaterialsFilterOpen(true)}
+            className="h-11 w-full sm:w-auto"
+          >
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            فلتر الخامات
+            {materialFilters > 0 && <span className="tabular-nums">({materialFilters})</span>}
+          </Button>
+          {materialFilters > 0 && (
+            <Button
+              variant="ghost"
+              className="h-11"
+              onClick={() =>
+                filterMaterials({ projectIds: projectId ? ownProjectIds : [], materialIds: [], state: null })
+              }
+            >
+              <X size={16} aria-hidden="true" />
+              مسح فلتر الخامات
+            </Button>
+          )}
+          <Button variant="secondary" onClick={print} disabled={!printable} className="h-11">
             <Printer size={18} aria-hidden="true" />
             طباعة / PDF
           </Button>
@@ -438,38 +472,41 @@ function DailySummaryContent() {
         />
       ) : (
         <div className="space-y-5" aria-busy={fetching}>
+          <ContractStagesSection title="موقف العقد" total={contractTotal} stages={contractStages} />
           {sections.map((section) => (
             <SummarySection
               key={section.title}
               title={section.title}
-              withValue={section.withValue}
-              total={section.withValue ? totalOf(section) : undefined}
+              aside={section.withValue && <TotalPills total={totalOf(section)} />}
             >
-              {section.tiles ? (
-                section.tiles.map((tile) => <SummaryTile key={tile.key} tile={tile} />)
-              ) : (
-                <SkeletonTiles count={section.skeletons} withValue={section.withValue} />
-              )}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-8">
+                {section.tiles ? (
+                  section.tiles.map((tile) => <SummaryTile key={tile.key} tile={tile} />)
+                ) : (
+                  <SkeletonTiles count={section.skeletons} withValue={section.withValue} />
+                )}
+              </div>
             </SummarySection>
           ))}
-          <MaterialsStatusSection
-            status={materialsStatus}
-            projects={projects}
-            materials={materials}
-            pageProjectId={projectId}
-            onFilter={(values) =>
-              list.setFilters({
-                materialProjectId: values.projectIds,
-                materialId: values.materialIds,
-                materialState: values.state,
-              })
-            }
-          />
+          <MaterialsStatusSection status={materialsStatus} tiles={materialTiles} pageProjectId={projectId} />
         </div>
       )}
 
+      {materialsFilterOpen && (
+        <MaterialsFilterDialog
+          initial={{ projectIds: ownProjectIds, materialIds, state: materialState ?? null }}
+          projects={projects}
+          materials={materials}
+          pageProjectName={projectId ? (projects.nameOf(projectId) ?? projectId) : undefined}
+          onClose={() => setMaterialsFilterOpen(false)}
+          onApply={(values) => {
+            setMaterialsFilterOpen(false);
+            filterMaterials(values);
+          }}
+        />
+      )}
       {printJob && <PrintView key={printJob.printedAt} job={printJob} onDone={() => setPrintJob(null)} />}
-    </div>
+    </PageContainer>
   );
 }
 

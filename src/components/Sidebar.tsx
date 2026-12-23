@@ -48,7 +48,7 @@ export default function Sidebar({ desktopOpen, mobileOpen, onMobileClose }: Side
     <>
       {/* Small screens: the backdrop behind the drawer. */}
       {mobileOpen && (
-        <div aria-hidden="true" className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={onMobileClose} />
+        <div aria-hidden="true" className="fixed inset-0 z-40 bg-black/40 xl:hidden" onClick={onMobileClose} />
       )}
 
       <aside
@@ -56,13 +56,13 @@ export default function Sidebar({ desktopOpen, mobileOpen, onMobileClose }: Side
         aria-label="القائمة الرئيسية"
         className={cn(
           "fixed inset-y-0 start-0 z-50 flex w-72 flex-col border-e border-border bg-surface shadow-xl transition-transform duration-200",
-          "lg:sticky lg:top-[calc(4rem+2px)] lg:z-20 lg:h-[calc(100vh-4rem-2px)] lg:w-64 lg:shrink-0 lg:shadow-none",
-          mobileOpen ? "visible translate-x-0" : "invisible translate-x-full lg:visible lg:translate-x-0",
-          desktopOpen ? "lg:flex" : "lg:hidden"
+          "xl:sticky xl:top-[calc(4rem+2px)] xl:z-20 xl:h-[calc(100vh-4rem-2px)] xl:w-64 xl:shrink-0 xl:shadow-none",
+          mobileOpen ? "visible translate-x-0" : "invisible translate-x-full xl:visible xl:translate-x-0",
+          desktopOpen ? "xl:flex" : "xl:hidden"
         )}
       >
         {/* Small screens: the drawer's own header with a close button. */}
-        <div className="flex h-16 items-center justify-between border-b border-border px-4 lg:hidden">
+        <div className="flex h-16 items-center justify-between border-b border-border px-4 xl:hidden">
           <span className="font-bold text-foreground">القائمة</span>
           <button
             type="button"

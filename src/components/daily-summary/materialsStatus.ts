@@ -58,11 +58,15 @@ export function useMaterialsStatus(
       [materialIds[0], materials],
     ]);
   const query = useMaterialsStatusQuery(waiting ? skipToken : { projectId: projectIds, materialId: materialIds });
-  const rows = query.currentData?.map(toRow).filter((row) => !state || row.state === state);
+  const allRows = query.currentData?.map(toRow);
+  const rows = allRows?.filter((row) => !state || row.state === state);
+  /** Materials per state, whatever state is chosen (undefined while loading). */
+  const countOf = (value?: MaterialState) => allRows?.filter((row) => !value || row.state === value).length;
 
   return {
     query,
     rows,
+    countOf,
     projectIds,
     ownProjectIds,
     materialIds,

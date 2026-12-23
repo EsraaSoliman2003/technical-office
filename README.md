@@ -85,7 +85,8 @@ src/
     material-deliveries/ خامات المشاريع screen (one row per delivery): filters, totals panel, print
     contracts/         العقود screen: موقف العقد counters, filters, totals, print, sections form, نوع المستند (عقد / أمر توريد, labels from `/api/contracts/meta`); قيمة العقد (enteredValue) is no longer shown but an edit sends it back unchanged, قيمة آخر موقف للعقد (contractValue) is calculated; المنفذ على الطبيعة / الحصر الختامي (executedValue, finalInventoryValue) with their live % of contractValue
     advances/          السلف screen: حساب قيمة السلفة dialog (قيمة السلفة and موقف السلفة), also opened from a contract
-    daily-summary/     التمام اليومي dashboard (the home page): the contracts list's counters per section (one request): each contract tile shows the count and the money value (قيمة آخر موقف للعقد / قيمة السلفة / قيمة المستخلص) and each contract section header shows إجمالي العدد and إجمالي القيمة; links to filtered lists. موقف الخامات (`/api/material-deliveries/status`): approved / dispensed / remaining per material, with فلتر الخامات (projects, materials, state) kept in the URL
+    daily-summary/     التمام اليومي dashboard (the home page): the contracts list's counters per section (one request): each contract tile shows the count and the money value (قيمة آخر موقف للعقد / قيمة السلفة / قيمة المستخلص) and each contract section header shows إجمالي العدد and إجمالي القيمة; links to filtered lists. موقف الخامات (`/api/material-deliveries/status`): approved / dispensed / remaining per material, with a tile per state and فلتر الخامات at the top of the page (projects, materials, state), kept in the URL. موقف العقد is grouped by مرحلة العقد, then موقف العقد (`statusCounts.stages`)
+    reports/           تقارير العقود (/data/contract-report/) and تقارير المشاريع (/data/projects-reports/): one request each (`/api/contracts/report`, `/api/projects/report`) for the filters in the URL; cards, bars, and a table per view (sorted and paged in the browser, all its rows printed). متابعة toggles keep the rows needing attention (late, over the value / allocated amount, unpaid statements, …). ReportTable columns define the screen, sort, totals and print in one place
     minutes/           المحاضر screen: project + date-range filters, long wrapping subject, print, attachments
     letters/           الجوابات screen: follow-up / commitment counters, toolbar + column filters, prints (الالتزام by project)
     delegations/       تفاويض screen: أوامر التوريد of the chosen project in the form (عقود are not listed), الوحدة الفرعية from الجهات (saved by name), نوع الخامة from the materials table (/data/materials), column filters, total quantity, print (no كود المشروع)
@@ -95,6 +96,15 @@ src/
   rtk/                 store, base API (api.ts), endpoints/, slices/
   types/               API types (auth, lookups, paged results)
 ```
+
+## Layout and screen sizes
+
+- Every page sits in `components/PageContainer.tsx` (the breadcrumbs use the same `PAGE_CONTAINER` width).
+- From 1280px (`xl`) the sidebar sits beside the page; below that it is a drawer, so the page keeps the full width.
+- `ListTable` is a container (`@container/table`). When its card is narrower than 75rem the `table-compact:` variant (in
+  `globals.css`) applies: smaller cell spaces, headers and dates on several lines, no fixed minimum width, and the first column
+  (from `sm`) and الإجراءات stay in view while scrolling. The text size never changes. Wider cards keep each page's
+  `minWidthClassName`. For a wide text column give the cell a `table-compact:min-w-*`.
 
 ## Contracts and statements
 

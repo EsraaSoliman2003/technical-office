@@ -129,6 +129,8 @@ export type ContractStatusCounts = {
   /** Sum of every status's value. */
   allValue: number;
   statuses: CounterEntry[];
+  /** The same contracts per مرحلة العقد, then per موقف inside it (older values only when used; null = no stage). */
+  stages: { stage: string | null; count: number; value: number; statuses: CounterEntry[] }[];
 };
 
 /** The السلفة counter row (from the server): count and قيمة السلفة per advance status. */

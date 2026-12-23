@@ -1,4 +1,5 @@
 import { PackageCheck, PackageOpen, type LucideIcon } from "lucide-react";
+import PageContainer from "@/components/PageContainer";
 import ModuleCard from "@/components/ModuleCard";
 
 // Like the old system's الخامات popup: المشاريع (deliveries to projects) and الشركات (company materials).
@@ -10,7 +11,7 @@ const cards: { title: string; icon: LucideIcon; href: string }[] = [
 /** الخامات hub (home card): خامات المشاريع and خامات الشركات. */
 export default function MaterialsHubPage() {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 md:px-6 md:py-8">
+    <PageContainer>
       <h1 className="mb-8 flex items-center gap-3 text-2xl font-bold text-foreground">
         <span className="h-7 w-1.5 rounded-full bg-primary" aria-hidden="true" />
         الخامات
@@ -22,6 +23,6 @@ export default function MaterialsHubPage() {
           </li>
         ))}
       </ul>
-    </div>
+    </PageContainer>
   );
 }

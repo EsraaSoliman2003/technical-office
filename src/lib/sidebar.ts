@@ -32,8 +32,8 @@ function setSidebarOpen(open: boolean) {
   window.dispatchEvent(new Event(SIDEBAR_EVENT));
 }
 
-/** Wide screens (Tailwind `lg`): the sidebar sits beside the page; below that it is a drawer. */
-const WIDE_QUERY = "(min-width: 1024px)";
+/** Wide screens (Tailwind `xl`): the sidebar sits beside the page; below that it is a drawer, so the page keeps the full width. */
+const WIDE_QUERY = "(min-width: 1280px)";
 
 function subscribeWide(callback: () => void) {
   const media = window.matchMedia(WIDE_QUERY);
