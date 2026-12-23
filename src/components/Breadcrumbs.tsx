@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment } from "react";
+import { cn } from "@/lib/cn";
 import { LOOKUPS } from "@/lib/lookups";
+import { PAGE_CONTAINER } from "./PageContainer";
 
 /** Arabic labels for route segments (static, so there is no flicker). Lookup labels come from `LOOKUPS`. */
 const SEGMENT_LABELS: Record<string, string> = {
@@ -21,7 +23,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   "registration-requests": "طلبات التسجيل",
   "materials-hub": "الخامات",
   // UI drafts (not connected to the backend yet)
-  "contract-report": "تقرير العقود",
+  "contract-report": "تقارير العقود",
   "projects-reports": "تقارير المشاريع",
   quotations: "المقايسات",
 };
@@ -49,7 +51,7 @@ export default function Breadcrumbs() {
 
   return (
     <nav aria-label="مسار التنقل" className="border-b border-border bg-surface-muted/60">
-      <ol className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 py-2.5 text-sm md:px-6">
+      <ol className={cn(PAGE_CONTAINER, "flex flex-wrap items-center gap-2 py-2.5 text-sm")}>
         {crumbs.map((crumb, index) => {
           const isLast = index === crumbs.length - 1;
           return (

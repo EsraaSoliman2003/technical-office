@@ -1,15 +1,13 @@
 "use client";
 
-import { useId, useState } from "react";
 import Link from "next/link";
-import { SlidersHorizontal, X } from "lucide-react";
-import type { OptionList } from "@/components/options/useOptionList";
-import { Badge, Button } from "@/components/ui";
+import { Badge } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatQuantity } from "@/lib/numbers";
 import { getFailureMessage, isApiFailure } from "@/utils/apiFailure";
-import MaterialsFilterDialog, { type MaterialsFilterValues } from "./MaterialsFilterDialog";
 import { MATERIAL_STATES, quantityOrDash, type MaterialsStatus, type MaterialStatusRow } from "./materialsStatus";
+import { SummarySection } from "./SummarySection";
+import { SummaryTile, type SummaryTileData } from "./SummaryTile";
 
 /** خامات المشاريع filtered to the material and the section's projects. */
 function deliveriesHref(materialId: string, projectIds: string[]) {
@@ -58,65 +56,26 @@ const HEADERS = ["الخامة", "عدد المشاريع", "التصديق", "�
 
 type MaterialsStatusSectionProps = {
   status: MaterialsStatus;
-  projects: OptionList;
-  materials: OptionList;
+  /** The materials per state; choosing one filters the table. */
+  tiles: SummaryTileData[];
   /** The project chosen at the top of the page. */
   pageProjectId: string | undefined;
-  onFilter: (values: MaterialsFilterValues) => void;
 };
 
-/** موقف الخامات: approved, dispensed and remaining per material over the projects, with its own filter. */
-export default function MaterialsStatusSection({
-  status,
-  projects,
-  materials,
-  pageProjectId,
-  onFilter,
-}: MaterialsStatusSectionProps) {
-  const id = useId();
-  const [filterOpen, setFilterOpen] = useState(false);
+/** موقف الخامات: a tile per state, then approved, dispensed and remaining per material (filtered from the page's top). */
+export default function MaterialsStatusSection({ status, tiles, pageProjectId }: MaterialsStatusSectionProps) {
   const { query, rows, projectIds, activeCount } = status;
-  const exceeded = rows?.filter((row) => row.state === "exceeded").length;
   const failed = query.isError && !rows;
 
   return (
-    <section aria-labelledby={id} className="rounded-2xl border border-border bg-surface p-4 shadow-sm md:p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 id={id} className="flex items-center gap-2 text-base font-bold text-foreground">
-          <span className="h-2 w-2 rotate-45 bg-accent" aria-hidden="true" />
-          موقف الخامات
-        </h2>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <div className="flex flex-wrap gap-2" aria-live="polite">
-            <span className="rounded-lg bg-surface-muted px-3 py-1 text-muted-foreground">
-              عدد الخامات: <span className="font-bold text-foreground tabular-nums">{rows?.length ?? "…"}</span>
-            </span>
-            <span className="rounded-lg bg-surface-muted px-3 py-1 text-muted-foreground">
-              متجاوزة:{" "}
-              <span className={cn("font-bold tabular-nums", exceeded ? "text-danger" : "text-foreground")}>
-                {exceeded ?? "…"}
-              </span>
-            </span>
-          </div>
-          {activeCount > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                onFilter({ projectIds: pageProjectId ? status.ownProjectIds : [], materialIds: [], state: null })
-              }
-            >
-              <X size={14} aria-hidden="true" />
-              مسح الفلتر
-            </Button>
-          )}
-          <Button variant="secondary" size="sm" aria-haspopup="dialog" onClick={() => setFilterOpen(true)}>
-            <SlidersHorizontal size={14} aria-hidden="true" />
-            فلتر الخامات
-            {activeCount > 0 && <span className="tabular-nums">({activeCount})</span>}
-          </Button>
+    <SummarySection title="موقف الخامات">
+      {!failed && (
+        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+          {tiles.map((tile) => (
+            <SummaryTile key={tile.key} tile={tile} />
+          ))}
         </div>
-      </div>
+      )}
 
       {failed ? (
         <p role="alert" className="flex flex-wrap items-center gap-2 py-4 text-sm text-danger">
@@ -136,8 +95,8 @@ export default function MaterialsStatusSection({
           {activeCount > 0 || pageProjectId ? "لا توجد خامات مطابقة للفلتر" : "لا توجد خامات مسجلة للمشاريع"}
         </p>
       ) : (
-        <div className="max-h-[28rem] overflow-auto rounded-xl border border-border">
-          <table className="w-full min-w-[760px] text-sm">
+        <div className="@container/table max-h-[28rem] overflow-auto rounded-xl border border-border">
+          <table className="w-full min-w-[760px] text-sm table-compact:min-w-0 table-compact:[&_:is(th,td)]:px-2.5 table-compact:[&_thead_th]:whitespace-normal">
             <thead className="sticky top-0 bg-surface-muted text-muted-foreground">
               <tr>
                 {HEADERS.map((header) => (
@@ -184,23 +143,6 @@ export default function MaterialsStatusSection({
         </div>
       )}
 
-      {filterOpen && (
-        <MaterialsFilterDialog
-          initial={{
-            projectIds: status.ownProjectIds,
-            materialIds: status.materialIds,
-            state: status.state ?? null,
-          }}
-          projects={projects}
-          materials={materials}
-          pageProjectName={pageProjectId ? (projects.nameOf(pageProjectId) ?? pageProjectId) : undefined}
-          onClose={() => setFilterOpen(false)}
-          onApply={(values) => {
-            setFilterOpen(false);
-            onFilter(values);
-          }}
-        />
-      )}
-    </section>
+    </SummarySection>
   );
 }

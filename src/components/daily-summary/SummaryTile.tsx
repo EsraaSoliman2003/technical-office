@@ -17,6 +17,10 @@ export type SummaryTileData = {
   href: string;
   /** "الكل" tiles: no 0 / > 0 colour. */
   neutral?: boolean;
+  /** More of these is good (e.g. ضمن التصديق): always green. */
+  good?: boolean;
+  /** Tiles that filter this page: whether this one is applied (the page then stays where it is). */
+  active?: boolean;
 };
 
 const base =
@@ -26,7 +30,7 @@ const base =
 function toneOf(tile: SummaryTileData) {
   if (tile.neutral || tile.count === undefined)
     return "border-border bg-surface text-foreground hover:bg-surface-muted";
-  return tile.count === 0
+  return tile.count === 0 || tile.good
     ? "border-success/30 bg-success-soft text-success hover:border-success/60"
     : "border-accent/40 bg-accent-soft text-accent-text hover:border-accent/70";
 }
@@ -42,10 +46,13 @@ export function SummaryTile({ tile }: { tile: SummaryTileData }) {
   return (
     <Link
       href={tile.href}
+      scroll={tile.active === undefined}
+      aria-current={tile.active || undefined}
       aria-label={`${tile.label}: ${description}`}
       className={cn(
         base,
         toneOf(tile),
+        tile.active && "ring-2 ring-primary/40",
         "focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
       )}
     >
@@ -61,7 +68,7 @@ export function SummaryTile({ tile }: { tile: SummaryTileData }) {
         (tile.value === undefined ? (
           <span aria-hidden="true" className="h-4 w-20 animate-pulse rounded bg-surface-muted" />
         ) : (
-          <span dir="ltr" className="text-xs font-medium tabular-nums opacity-80" title="القيمة">
+          <span dir="ltr" className="max-w-full text-xs font-medium break-words tabular-nums opacity-80" title="القيمة">
             {formatAmount(tile.value)}
           </span>
         ))}

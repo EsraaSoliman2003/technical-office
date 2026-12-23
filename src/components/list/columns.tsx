@@ -2,7 +2,8 @@ import { formatDateTime } from "@/lib/formatDate";
 import type { AuditFields } from "@/types/paged";
 import type { ListColumn } from "./ListTable";
 
-const mutedCell = "whitespace-nowrap text-muted-foreground";
+// Compact tables: long names wrap and the time goes under the date.
+const mutedCell = "whitespace-nowrap text-muted-foreground table-compact:whitespace-normal";
 
 function DateValue({ value }: { value: string | null }) {
   return (

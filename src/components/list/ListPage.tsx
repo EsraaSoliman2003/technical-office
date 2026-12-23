@@ -13,6 +13,7 @@ import {
 } from "react";
 import { AlertTriangle, FilterX, Pencil, Plus, Search, SearchX, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import PageContainer from "@/components/PageContainer";
 import Pagination from "@/components/Pagination";
 import { Button, ConfirmDialog, EmptyState, Input, Spinner } from "@/components/ui";
 import type { PagedResult } from "@/types/paged";
@@ -193,7 +194,7 @@ export default function ListPage<T extends { id: string }, TSortBy extends strin
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 md:px-6 md:py-8">
+    <PageContainer>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="flex items-center gap-3 text-2xl font-bold text-foreground">
           <span className="h-7 w-1.5 rounded-full bg-primary" aria-hidden="true" />
@@ -287,7 +288,7 @@ export default function ListPage<T extends { id: string }, TSortBy extends strin
         onCancel={() => setDeleting(null)}
         fallbackFocusRef={fallbackFocusRef}
       />
-    </div>
+    </PageContainer>
   );
 }
 
