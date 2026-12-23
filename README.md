@@ -121,8 +121,8 @@ src/
 - تاريخ التسليم (`boqSubmissionDate`) appears in the contract form, table, date filter and print view; تاريخ
   تسليم الهيئة and تاريخ الرجوع من الهيئة in the form, table and print view. Contract
   attachments use مراجعة استشاري, الحصر المعتمد and إخطار العقد.
-- تاريخ الرجوع (استيفاء) (`completionReturnDate`) is not edited in the statement form (a saved one is kept); it is in the contract's statement
-  dialog, the statements table, its date filter and sort, and prints.
+- تاريخ الرجوع (استيفاء) (`completionReturnDate`) is not shown anywhere: not in the statement form, the statements table or
+  the contract's statements. A saved one is sent back unchanged; the Excel template still has its column (API).
 - The statement form shows دفعة options جاري 1–جاري 5, ختامي and أول ختامي from metadata; it is required and starts at
   the contract's next one. The order (جاري 1 → ختامي, each after the one before it; أول ختامي alone) is checked while
   choosing (`statements/installmentOrder.ts`) and by the server. The approval section displays the dates starting at الإدارة.
