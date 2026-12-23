@@ -17,7 +17,7 @@ import { useAppDispatch } from "@/rtk/hooks";
 import type { StatementItem } from "@/types/statement";
 import { getFailureMessage, isApiFailure, NO_PERMISSION_MESSAGE } from "@/utils/apiFailure";
 import { noMoreStatementsMessage } from "./installmentOrder";
-import { STATEMENT_DATE_LABELS, STATEMENT_STATUS_VARIANTS, statementLabel } from "./labels";
+import { STATEMENT_STATUS_VARIANTS, statementLabel } from "./labels";
 import StatementAttachmentsDialog from "./StatementAttachmentsDialog";
 import StatementFormDialog from "./StatementFormDialog";
 import { useStatementLists } from "./useStatementLists";
@@ -105,12 +105,6 @@ export default function ContractStatementsSection({
         header: "دفعة",
         className: "whitespace-nowrap text-muted-foreground",
         cell: (item) => installments.nameOf(item.installment) ?? item.installment,
-      },
-      {
-        key: "completionReturnDate",
-        header: STATEMENT_DATE_LABELS.completionReturnDate,
-        className: "whitespace-nowrap text-muted-foreground",
-        cell: (item) => <DateOnlyText value={item.completionReturnDate} />,
       },
       {
         key: "paymentDate",
