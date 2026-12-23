@@ -114,7 +114,8 @@ src/
 - تاريخ الرجوع (استيفاء) (`completionReturnDate`) is not edited in the statement form (a saved one is kept); it is in the contract's statement
   dialog, the statements table, its date filter and sort, and prints.
 - The statement form shows دفعة options جاري 1–جاري 5, ختامي and أول ختامي from metadata; it is required and starts at
-  جاري 1. The approval section displays the dates starting at الإدارة.
+  the contract's next one. The order (جاري 1 → ختامي, each after the one before it; أول ختامي alone) is checked while
+  choosing (`statements/installmentOrder.ts`) and by the server. The approval section displays the dates starting at الإدارة.
 - موقف المستخلص is not chosen: the API sets تم الصرف when the statement has a تاريخ الصرف, else لم يتم الصرف. The form
   previews it while the date is typed.
 - The contract form's القيم section has «خامات العقد» (up to 50 rows): a material from البيانات → الخامات and its

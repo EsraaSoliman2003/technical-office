@@ -16,6 +16,7 @@ import {
 import { useAppDispatch } from "@/rtk/hooks";
 import type { StatementItem } from "@/types/statement";
 import { getFailureMessage, isApiFailure, NO_PERMISSION_MESSAGE } from "@/utils/apiFailure";
+import { noMoreStatementsMessage } from "./installmentOrder";
 import { STATEMENT_DATE_LABELS, STATEMENT_STATUS_VARIANTS, statementLabel } from "./labels";
 import StatementAttachmentsDialog from "./StatementAttachmentsDialog";
 import StatementFormDialog from "./StatementFormDialog";
@@ -76,6 +77,8 @@ export default function ContractStatementsSection({
     toast.success("تم حذف المستخلص");
     markRemoved(removed.id);
   };
+
+  const fullMessage = noMoreStatementsMessage(statements?.map((statement) => statement.installment) ?? []);
 
   const columns = useMemo<ListColumn<StatementItem>[]>(
     () => [
@@ -186,12 +189,13 @@ export default function ContractStatementsSection({
   return (
     <div className="space-y-3">
       {canWrite && (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {fullMessage && <p className="text-xs text-muted-foreground">{fullMessage}</p>}
           <Button
             ref={addButtonRef}
             size="sm"
             variant="secondary"
-            disabled={disabled}
+            disabled={disabled || fullMessage !== undefined}
             onClick={() => setDialog({ mode: "create" })}
           >
             <Plus size={16} aria-hidden="true" />

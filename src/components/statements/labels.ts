@@ -20,7 +20,7 @@ export const STATEMENT_TEXT_LABELS: Record<StatementTextField, string> = {
   coding: "التكويد",
 };
 
-/** دفعة of a new statement: جاري 1. */
+/** دفعة of a contract's first statement: جاري 1. */
 export const DEFAULT_INSTALLMENT = "Current1";
 
 export const STATEMENT_STATUS_VARIANTS: Record<StatementStatus, BadgeVariant> = { Paid: "success", Unpaid: "neutral" };

@@ -27,6 +27,7 @@ import {
   statementAttachmentTags,
   useCreateStatementMutation,
   useGetStatementQuery,
+  useListContractStatementsQuery,
   useRemoveStatementAttachmentMutation,
   useUpdateStatementMutation,
 } from "@/rtk/endpoints/statementApi";
@@ -59,6 +60,7 @@ import {
   STATEMENT_TEXT_LABELS,
   statementStatusOf,
 } from "./labels";
+import { installmentOrderMessage, nextInstallment } from "./installmentOrder";
 import { amountFromCents, materialCents, netPaymentCents } from "./materialPricing";
 import { overEstimateMessage, StatementMaterialsField, type StatementMaterialChoice } from "./StatementMaterialsField";
 import { useStatementLists } from "./useStatementLists";
@@ -167,15 +169,16 @@ const priceText = (value: number) => value.toFixed(2);
 
 /**
  * What this statement last saved: `percent` (نسبة المستخلص من قيمة العقد, valid while the amount and contract stay the
- * same) and its part of the contract's totals (`paid`: also of إجمالي المنصرف).
+ * same), its part of the contract's totals (`paid`: also of إجمالي المنصرف) and its دفعة.
  */
-type SavedAmount = { percent: number | null; amount: number; contractId: string; paid: boolean };
+type SavedAmount = { percent: number | null; amount: number; contractId: string; paid: boolean; installment: string };
 
 const savedAmountOf = (statement: StatementItem): SavedAmount => ({
   percent: statement.paymentPercent,
   amount: statement.amount,
   contractId: statement.contractId,
   paid: statement.paymentDate !== null,
+  installment: statement.installment,
 });
 
 /**
@@ -221,9 +224,9 @@ export default function StatementFormDialog({
     defaultValues: defaultValuesOf(statement, fixedContractId),
   });
   const { errors } = form.formState;
-  const [contractId, amount, notes, materialRows, paymentDate] = useWatch({
+  const [contractId, amount, notes, materialRows, paymentDate, installment] = useWatch({
     control: form.control,
-    name: ["contractId", "amount", "notes", "materials", "paymentDate"],
+    name: ["contractId", "amount", "notes", "materials", "paymentDate", "installment"],
   });
   const status = statementStatusOf(paymentDate);
 
@@ -264,6 +267,18 @@ export default function StatementFormDialog({
     form.setValue("materials", []);
   }, [contractId, form]);
 
+  // ---- دفعة: the contract's statements are added in order; a new one starts at the next one ----
+  const { currentData: contractStatements } = useListContractStatementsQuery(contractId || skipToken);
+  const otherInstallments = useMemo(
+    () => contractStatements?.filter((item) => item.id !== statementId).map((item) => item.installment),
+    [contractStatements, statementId]
+  );
+  const installmentTouched = Boolean(form.formState.dirtyFields.installment);
+  useEffect(() => {
+    if (statementId || installmentTouched || !otherInstallments) return;
+    form.resetField("installment", { defaultValue: nextInstallment(otherInstallments) ?? DEFAULT_INSTALLMENT });
+  }, [statementId, installmentTouched, otherInstallments, form]);
+
   // ---- Live values ----
   const amountValue = amountOf(amount);
   const own = savedAmount?.contractId === contractId ? savedAmount : null;
@@ -276,6 +291,14 @@ export default function StatementFormDialog({
     spentOfExecutedPercent: percentOf(spentTotal, contract?.executedValue),
     spentOfFinalInventoryPercent: percentOf(spentTotal, contract?.finalInventoryValue),
   };
+  const installmentError =
+    otherInstallments &&
+    installmentOrderMessage(
+      installment,
+      otherInstallments,
+      (value) => lists.installments.nameOf(value) ?? value,
+      own?.installment
+    );
   // Shown while typing; the server decides. An amount that isn't raised is accepted even over the limit.
   const amountLimitError =
     contract && amountValue !== null && !(own && amountValue <= own.amount)
@@ -344,6 +367,10 @@ export default function StatementFormDialog({
 
   const onSubmit = async (values: StatementSchemaType) => {
     if (savingRef.current) return;
+    if (installmentError) {
+      form.setFocus("installment");
+      return;
+    }
     const overLimit = limitErrors.findIndex(Boolean);
     if (overLimit >= 0) {
       form.setFocus(`materials.${overLimit}.quantity`);
@@ -487,7 +514,7 @@ export default function StatementFormDialog({
               label="دفعة"
               list={lists.installments}
               required
-              error={errors.installment?.message}
+              error={installmentError ?? errors.installment?.message}
             />
             <Input
               label={STATEMENT_TEXT_LABELS.specialist}
