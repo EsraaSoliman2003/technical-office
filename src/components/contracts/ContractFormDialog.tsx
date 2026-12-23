@@ -588,97 +588,95 @@ export default function ContractFormDialog({ contract, prefill, onClose, onCreat
             </div>
           </Section>
 
-          {/* القيم and السلفة side by side on desktop (like the old form), stacked on smaller screens. */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <div className="lg:col-span-2">
-              <Section title="القيم">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  {(["battalionValue", "managementValue", "authorityValue"] as const).map((field) => (
+          <Section title="القيم">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {(["battalionValue", "managementValue", "authorityValue"] as const).map((field) => (
+                <DecimalField
+                  key={field}
+                  {...common}
+                  name={field}
+                  label={CONTRACT_VALUE_LABELS[field]}
+                  decimals={2}
+                  error={errors[field]?.message}
+                />
+              ))}
+              <ReadOnlyField label={LAST_STAGE_VALUE_LABEL}>
+                <span dir="ltr" className="font-bold text-foreground tabular-nums">
+                  {previewValue === null ? "—" : formatAmount(previewValue)}
+                </span>
+              </ReadOnlyField>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              قيمة آخر موقف للعقد = قيمة الهيئة، وإلا قيمة الادارة، وإلا قيمة الكتيبة.
+            </p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {limitFields.map(({ field, percentLabel, percent, exceeded }) => (
+                <Fragment key={field}>
+                  <div className="space-y-1.5">
                     <DecimalField
-                      key={field}
                       {...common}
                       name={field}
                       label={CONTRACT_VALUE_LABELS[field]}
                       decimals={2}
                       error={errors[field]?.message}
                     />
-                  ))}
-                  <ReadOnlyField label={LAST_STAGE_VALUE_LABEL}>
-                    <span dir="ltr" className="font-bold text-foreground tabular-nums">
-                      {previewValue === null ? "—" : formatAmount(previewValue)}
+                    {exceeded && (
+                      <p role="status" className="text-xs text-amber-700">
+                        إجمالي مستخلصات العقد المسجلة ({formatAmount(statementsTotal)}) أكبر من هذه القيمة، ولن يمكن إضافة
+                        مستخلصات جديدة.
+                      </p>
+                    )}
+                  </div>
+                  <ReadOnlyField label={percentLabel}>
+                    <span className="font-bold text-foreground">
+                      <PercentText value={percent} />
                     </span>
                   </ReadOnlyField>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  قيمة آخر موقف للعقد = قيمة الهيئة، وإلا قيمة الادارة، وإلا قيمة الكتيبة.
-                </p>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {limitFields.map(({ field, percentLabel, percent, exceeded }) => (
-                    <Fragment key={field}>
-                      <div className="space-y-1.5">
-                        <DecimalField
-                          {...common}
-                          name={field}
-                          label={CONTRACT_VALUE_LABELS[field]}
-                          decimals={2}
-                          error={errors[field]?.message}
-                        />
-                        {exceeded && (
-                          <p role="status" className="text-xs text-amber-700">
-                            إجمالي مستخلصات العقد المسجلة ({formatAmount(statementsTotal)}) أكبر من هذه القيمة، ولن يمكن إضافة
-                            مستخلصات جديدة.
-                          </p>
-                        )}
-                      </div>
-                      <ReadOnlyField label={percentLabel}>
-                        <span className="font-bold text-foreground">
-                          <PercentText value={percent} />
-                        </span>
-                      </ReadOnlyField>
-                    </Fragment>
-                  ))}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  النسبة = القيمة ÷ قيمة آخر موقف للعقد × 100. عند إدخال القيمة لا يمكن أن يتجاوزها إجمالي مستخلصات العقد.
-                </p>
-                <ContractMaterialsField
-                  form={form}
-                  options={materialOptions}
-                  loading={materialOptionsQuery.isLoading || !materialsReady}
-                  loadError={materialOptionsQuery.isError ? "تعذر تحميل قائمة الخامات" : undefined}
-                  disabled={saving || !materialsReady}
-                />
-              </Section>
+                </Fragment>
+              ))}
             </div>
+            <p className="text-xs text-muted-foreground">
+              النسبة = القيمة ÷ قيمة آخر موقف للعقد × 100. عند إدخال القيمة لا يمكن أن يتجاوزها إجمالي مستخلصات العقد.
+            </p>
+            <ContractMaterialsField
+              form={form}
+              options={materialOptions}
+              loading={materialOptionsQuery.isLoading || !materialsReady}
+              loadError={materialOptionsQuery.isError ? "تعذر تحميل قائمة الخامات" : undefined}
+              disabled={saving || !materialsReady}
+            />
+          </Section>
 
-            <Section title="السلفة">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <DecimalField
-                  {...common}
-                  name="advanceValue"
-                  label="قيمة السلفة"
-                  decimals={2}
-                  error={errors.advanceValue?.message}
-                />
-                <SelectField
-                  {...common}
-                  name="advanceStatus"
-                  label="موقف السلفة"
-                  list={lists.advanceStatuses}
-                  required
-                  error={errors.advanceStatus?.message}
-                />
-                {contractId && canWrite && (
+          <Section title="السلفة">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <DecimalField
+                {...common}
+                name="advanceValue"
+                label="قيمة السلفة"
+                decimals={2}
+                error={errors.advanceValue?.message}
+              />
+              <SelectField
+                {...common}
+                name="advanceStatus"
+                label="موقف السلفة"
+                list={lists.advanceStatuses}
+                required
+                error={errors.advanceStatus?.message}
+              />
+              {contractId && canWrite && (
+                // In line with the fields beside it (below their labels).
+                <div className="lg:pt-8">
                   <AdvanceSheetButton
                     contractId={contractId}
                     disabled={saving}
                     buttonRef={advanceSheetButtonRef}
                     onOpen={openAdvanceSheet}
                   />
-                )}
-              </div>
-            </Section>
-          </div>
+                </div>
+              )}
+            </div>
+          </Section>
 
           <Section title="المرفقات">
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
